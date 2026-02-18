@@ -8,7 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 object ApiClient {
 
     // Change this to your Render URL when deployed
-    private const val BASE_URL = "http://10.0.2.2:5000/"  // localhost for Android emulator
+    private const val BASE_URL = "https://fareshare-fosp.onrender.com/" 
 
     private val client = OkHttpClient.Builder()
         .addInterceptor(HttpLoggingInterceptor().apply {
