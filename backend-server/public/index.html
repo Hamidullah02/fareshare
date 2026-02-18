@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FareShare API Tester</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #6c63ff;
+      --accent-dim: #4a44b5;
+      --green: #22c55e;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --radius: 10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header h1 span { color: var(--accent); }
+
+    header p {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 0.9rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge.post { background: #7c3aed33; color: #a78bfa; }
+    .badge.get  { background: #0369a133; color: #38bdf8; }
+    .badge.patch{ background: #d9770633; color: #fb923c; }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      margin-top: 14px;
+    }
+
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.85rem;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea { resize: vertical; min-height: 70px; }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 10px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    button:hover { background: var(--accent-dim); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .result {
+      margin-top: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 0.78rem;
+      font-family: 'Consolas', monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 200px;
+      overflow-y: auto;
+      color: var(--muted);
+      display: none;
+    }
+
+    .result.ok  { border-color: var(--green); color: var(--green); }
+    .result.err { border-color: var(--red);   color: var(--red);   }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 20px 0 4px;
+    }
+
+    .tip {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .tip strong { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>FareShare <span>API Tester</span></h1>
+  <p>Test OTP Auth &amp; User Profile endpoints — for development only</p>
+</header>
+
+<div class="grid">
+
+  <!-- ── AUTH: Login ── -->
+  <div class="card">
+    <h2><span class="badge post">POST</span> /api/auth/session</h2>
+
+    <label for="firebaseToken">Firebase ID Token</label>
+    <textarea id="firebaseToken" placeholder="Paste Firebase ID token from your Android app..."></textarea>
+
+    <button id="btnLogin" onclick="login()">Login / Create Session</button>
+    <pre id="loginResult" class="result"></pre>
+
+    <hr class="divider" />
+
+    <h2 style="margin-top:4px"><span class="badge post">POST</span> /api/auth/refresh</h2>
+
+    <label for="refreshToken">Refresh Token</label>
+    <input id="refreshToken" placeholder="Paste refresh token..." />
+
+    <button onclick="refreshToken()">Refresh Access Token</button>
+    <pre id="refreshResult" class="result"></pre>
+
+    <hr class="divider" />
+
+    <h2 style="margin-top:4px"><span class="badge post">POST</span> /api/auth/logout</h2>
+
+    <button onclick="logout()">Logout (uses refresh token above)</button>
+    <pre id="logoutResult" class="result"></pre>
+  </div>
+
+  <!-- ── USER PROFILE ── -->
+  <div class="card">
+    <h2><span class="badge get">GET</span> /api/users/me</h2>
+
+    <label for="accessToken">Access Token</label>
+    <input id="accessToken" placeholder="Paste access token from login..." />
+
+    <button onclick="getMe()">Get My Profile</button>
+    <pre id="getMeResult" class="result"></pre>
+
+    <hr class="divider" />
+
+    <h2 style="margin-top:4px"><span class="badge patch">PATCH</span> /api/users/me</h2>
+
+    <label for="fullName">Full Name</label>
+    <input id="fullName" placeholder="e.g. Hamid Ullah" />
+
+    <label for="gender">Gender</label>
+    <input id="gender" placeholder="male / female / other" />
+
+    <label for="dob">Date of Birth</label>
+    <input id="dob" type="date" />
+
+    <label for="photoUrl">Profile Photo URL</label>
+    <input id="photoUrl" placeholder="https://..." />
+
+    <button onclick="updateMe()">Update Profile</button>
+    <pre id="updateResult" class="result"></pre>
+
+    <p class="tip">
+      <strong>Tip:</strong> Login first to get tokens. Copy the
+      <strong>accessToken</strong> here, and the <strong>refreshToken</strong>
+      to the Auth card above.
+    </p>
+  </div>
+
+</div>
+
+<script>
+  const BASE = "";  // same origin
+
+  function show(id, data, ok) {
+    const el = document.getElementById(id);
+    el.style.display = "block";
+    el.className = "result " + (ok ? "ok" : "err");
+    el.textContent = JSON.stringify(data, null, 2);
+  }
+
+  async function call(method, path, body, token) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = "Bearer " + token;
+    const res = await fetch(BASE + path, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = await res.json();
+    return { ok: res.ok, json };
+  }
+
+  async function login() {
+    const token = document.getElementById("firebaseToken").value.trim();
+    if (!token) return alert("Paste a Firebase ID token first.");
+    const btn = document.getElementById("btnLogin");
+    btn.disabled = true;
+    try {
+      const { ok, json } = await call("POST", "/api/auth/session", { firebaseToken: token });
+      show("loginResult", json, ok);
+      if (ok) {
+        document.getElementById("accessToken").value  = json.accessToken  || "";
+        document.getElementById("refreshToken").value = json.refreshToken || "";
+      }
+    } catch (e) {
+      show("loginResult", { error: e.message }, false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function refreshToken() {
+    const rt = document.getElementById("refreshToken").value.trim();
+    if (!rt) return alert("Paste a refresh token first.");
+    const { ok, json } = await call("POST", "/api/auth/refresh", { refreshToken: rt });
+    show("refreshResult", json, ok);
+    if (ok && json.accessToken) document.getElementById("accessToken").value = json.accessToken;
+  }
+
+  async function logout() {
+    const rt = document.getElementById("refreshToken").value.trim();
+    if (!rt) return alert("Paste a refresh token first.");
+    const { ok, json } = await call("POST", "/api/auth/logout", { refreshToken: rt });
+    show("logoutResult", json, ok);
+  }
+
+  async function getMe() {
+    const at = document.getElementById("accessToken").value.trim();
+    if (!at) return alert("Paste an access token first.");
+    const { ok, json } = await call("GET", "/api/users/me", null, at);
+    show("getMeResult", json, ok);
+    if (ok) {
+      document.getElementById("fullName").value = json.full_name || "";
+      document.getElementById("gender").value   = json.gender    || "";
+      document.getElementById("dob").value      = json.date_of_birth ? json.date_of_birth.split("T")[0] : "";
+      document.getElementById("photoUrl").value = json.profile_photo_url || "";
+    }
+  }
+
+  async function updateMe() {
+    const at = document.getElementById("accessToken").value.trim();
+    if (!at) return alert("Paste an access token first.");
+    const body = {
+      full_name:         document.getElementById("fullName").value  || undefined,
+      gender:            document.getElementById("gender").value    || undefined,
+      date_of_birth:     document.getElementById("dob").value       || undefined,
+      profile_photo_url: document.getElementById("photoUrl").value  || undefined,
+    };
+    const { ok, json } = await call("PATCH", "/api/users/me", body, at);
+    show("updateResult", json, ok);
+  }
+</script>
+
+</body>
+</html>

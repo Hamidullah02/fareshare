@@ -1,14 +1,25 @@
-const authService = require("./auth.service");
+const authService = require("./authservice");
 
 exports.createSession = async (req, res, next) => {
   try {
     const { firebaseToken } = req.body;
-    if (!firebaseToken) {
-      return res.status(400).json({ message: "Firebase token required" });
-    }
+    const ip = req.ip;
+    const userAgent = req.headers["user-agent"];
 
-    const tokens = await authService.createSession(firebaseToken);
-    res.json(tokens);
+    if (!firebaseToken) return res.status(400).json({ message: "Firebase token required" });
+
+    const result = await authService.createSession(firebaseToken, ip, userAgent);
+
+    res.json({
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      user: {
+        id: result.user.id,
+        phone_number: result.user.phone_number,
+        nid_status: result.user.nid_status,
+        trust_score: result.user.trust_score,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -17,13 +28,23 @@ exports.createSession = async (req, res, next) => {
 exports.refreshToken = async (req, res, next) => {
   try {
     const { refreshToken } = req.body;
-    const tokens = await authService.refreshSession(refreshToken);
-    res.json(tokens);
+    if (!refreshToken) return res.status(400).json({ message: "Refresh token required" });
+
+    const result = await authService.refreshAccessToken(refreshToken);
+    res.json(result);
   } catch (err) {
     next(err);
   }
 };
 
-exports.logout = async (req, res) => {
-  res.json({ message: "Logged out" });
+exports.logout = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    if (!refreshToken) return res.status(400).json({ message: "Refresh token required" });
+
+    await authService.logout(refreshToken);
+    res.json({ message: "Logged out successfully" });
+  } catch (err) {
+    next(err);
+  }
 };

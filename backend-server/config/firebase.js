@@ -1,8 +1,8 @@
 const admin = require("firebase-admin");
+const serviceAccount = require("../serviceAccount.json");
 
 admin.initializeApp({
-  credential: admin.credential.applicationDefault(),
-  projectId: process.env.FIREBASE_PROJECT_ID,
+  credential: admin.credential.cert(serviceAccount),
 });
 
 module.exports = admin;
