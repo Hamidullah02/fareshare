@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "968739626485",
+    "project_id": "fareshare-2e709",
+    "storage_bucket": "fareshare-2e709.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:968739626485:android:ce31159c4b28168605d4bc",
+        "android_client_info": {
+          "package_name": "com.example.fareshare"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtyv2qbquyOObHA08SJX-SZuGjRrOi31w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

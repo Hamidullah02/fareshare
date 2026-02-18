@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const controller = require("./auth.controller");
+const rateLimit = require("../../middlewares/ratelimit");
+const controller = require("./authcontroller");
 
-router.post("/session", controller.createSession);
-router.post("/refresh", controller.refreshToken);
-router.post("/logout", controller.logout);
+router.post("/session", rateLimit, controller.createSession);  // login
+router.post("/refresh", rateLimit, controller.refreshToken);   // refresh access token
+router.post("/logout", controller.logout);                     // logout
 
 module.exports = router;

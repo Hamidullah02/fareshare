@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDOUy3BeiYy5uwvdccDDRjz_on1LFZj6PM",
+  authDomain: "fareshare-2e709.firebaseapp.com",
+  projectId: "fareshare-2e709",
+  storageBucket: "fareshare-2e709.firebasestorage.app",
+  messagingSenderId: "968739626485",
+  appId: "1:968739626485:web:c7ce89a3d43fd47e05d4bc"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+  const auth = firebase.auth();
+
+  async function login() {
+    const confirmation = await auth.signInWithPhoneNumber(
+      "+8801712345678",
+      new firebase.auth.RecaptchaVerifier('recaptcha')
+    );
+    const result = await confirmation.confirm("123456");
+    const token = await result.user.getIdToken();
+    console.log(token);
+  }
+</script>
+
+<div id="recaptcha"></div>
+<button onclick="login()">Login</button>
+
+</body>
+</html>
