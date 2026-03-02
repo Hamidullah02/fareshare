@@ -70,13 +70,13 @@ exports.refreshAccessToken = async (refreshToken) => {
   try {
     const payload = jwt.verify(refreshToken, jwtConfig.refreshSecret);
 
-    // check token in DB
+    // check token in DB, make sure it's not revoked and not expired
     const session = await pool.query(
-      "SELECT * FROM sessions WHERE user_id = $1 AND refresh_token = $2",
+      "SELECT * FROM sessions WHERE user_id = $1 AND refresh_token = $2 AND is_revoked = false AND expires_at > NOW()",
       [payload.id, refreshToken]
     );
 
-    if (!session.rows.length) throw new Error("Invalid session");
+    if (!session.rows.length) throw new Error("Invalid or expired session");
 
     const user = await pool.query(
       "SELECT * FROM users WHERE id = $1",
@@ -95,7 +95,10 @@ exports.refreshAccessToken = async (refreshToken) => {
   }
 };
 
-// logout
+// logout (soft revoke)
 exports.logout = async (refreshToken) => {
-  await pool.query("DELETE FROM sessions WHERE refresh_token = $1", [refreshToken]);
+  await pool.query(
+    "UPDATE sessions SET is_revoked = true WHERE refresh_token = $1", 
+    [refreshToken]
+  );
 };

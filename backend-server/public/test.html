@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Image Uploader</title>
+
+    <style>
+        * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    background: #f5f5f5;
+    line-height: 1.6;
+}
+
+.container {
+    max-width: 800px;
+    margin: 2rem auto;
+    padding: 2rem;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+
+h1 {
+    color: #333;
+    margin-bottom: 1.5rem;
+    text-align: center;
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+label {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: #555;
+    font-weight: 500;
+}
+
+input[type="file"],
+input[type="text"] {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 1rem;
+}
+
+input[type="file"] {
+    padding: 0.3rem;
+    background: #fafafa;
+}
+
+small {
+    display: block;
+    margin-top: 0.25rem;
+    color: #888;
+    font-size: 0.85rem;
+}
+
+button {
+    background: #4CAF50;
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 5px;
+    font-size: 1rem;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.3s;
+}
+
+button:hover {
+    background: #45a049;
+}
+
+#status {
+    margin-top: 1rem;
+    padding: 0.75rem;
+    border-radius: 5px;
+    display: none;
+}
+
+#status.success {
+    display: block;
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+#status.error {
+    display: block;
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.gallery {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 2px solid #eee;
+}
+
+.image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.image-card {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    overflow: hidden;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+.image-card img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+}
+
+.image-card .info {
+    padding: 0.5rem;
+}
+
+.image-card .description {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 0.25rem;
+}
+
+.image-card .date {
+    color: #999;
+    font-size: 0.8rem;
+}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 Simple Image Uploader</h1>
+        
+        <!-- Upload Form -->
+        <form id="uploadForm" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="image">Choose an image:</label>
+                <input type="file" id="image" name="image" accept="image/*" required>
+                <small>Max size: 5MB</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="description">Image Description:</label>
+                <input type="text" id="description" name="description" placeholder="What's in this image?">
+            </div>
+            
+            <button type="submit">Upload Image</button>
+        </form>
+        
+        <!-- Upload Status -->
+        <div id="status"></div>
+        
+        <!-- Display Uploaded Images -->
+        <div class="gallery">
+            <h2>Uploaded Images</h2>
+            <div id="imageGrid" class="image-grid">
+                <!-- Images will appear here -->
+                <p>No images yet. Upload one above!</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+    e.preventDefault(); 
+
+
+    const  fromdata=new FormData();
+    const imageFIle=document.getElementById('image').files[0];
+    FormData.append('image',imageFIle);
+    const statusDiv=document.getElementById('status');
+
+    statusDiv.className='';
+    statusDiv.textContent='Uploading...';
+    statusDiv.style.display='block';
+
+    try{
+        const response =await fetch('/upload',{
+            method:'POST',
+            body:fromdata
+        })
+        const data= await response.json();
+        if(response.ok){
+            statusDiv.className='success';
+            statusDiv.textContent='Upload successful! Image URL: '+data.url;
+            document.getElementById('imageGrid').reset();
+        }else{
+            statusDiv.className='error';
+            statusDiv.textContent='Upload failed: '+data.error;
+        }
+    }catch(error){
+        statusDiv.className='error';
+        statusDiv.textContent='Upload failed. Please try again.';
+    }
+});
+
+async function loadimages() {
+    try {
+        const response = await fetch('/images');
+        const images=await response.json();
+        const imageGrid=document.getElementById('imageGrid');
+        imageGrid.innerHTML='';
+        if(images.length===0){
+            imageGrid.innerHTML='<p>No images yet. Upload one above!</p>';
+            return;
+        }
+        images.forEach(image=>{
+            const card=document.createElement('div');
+            card.className='image-card';    
+            card.innerHTML=`
+                <img src="${image.url}" alt="Uploaded Image">
+                <div class="info">
+                    <p class="description">${image.description||'No description'}</p>
+                    <p class="date">${new Date(image.uploadedAt).toLocaleString()}</p>
+                </div>
+            `;
+            imageGrid.appendChild(card);
+        });
+    } catch (error) {
+        console.error('Error loading images:', error);
+        
+    }
+}
+
+    </script>
+</body>
+</html>

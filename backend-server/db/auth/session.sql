@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     refresh_token TEXT NOT NULL,
     user_agent TEXT,
     ip_address TEXT,
+    is_revoked BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT NOW(),
     expires_at TIMESTAMP
 );

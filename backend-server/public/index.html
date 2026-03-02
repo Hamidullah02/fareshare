@@ -15,6 +15,7 @@
       --accent-dim: #4a44b5;
       --green: #22c55e;
       --red: #ef4444;
+      --yellow: #eab308;
       --text: #e2e8f0;
       --muted: #94a3b8;
       --radius: 10px;
@@ -25,34 +26,76 @@
       color: var(--text);
       font-family: 'Segoe UI', system-ui, sans-serif;
       min-height: 100vh;
-      padding: 32px 16px;
+      padding: 24px 16px;
     }
 
     header {
       text-align: center;
-      margin-bottom: 40px;
+      margin-bottom: 32px;
     }
 
     header h1 {
-      font-size: 1.8rem;
+      font-size: 2rem;
       font-weight: 700;
-      letter-spacing: -0.5px;
+      letter-spacing: -1px;
     }
 
     header h1 span { color: var(--accent); }
 
     header p {
       color: var(--muted);
-      margin-top: 6px;
+      margin-top: 8px;
       font-size: 0.9rem;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 12px 20px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 500;
+      transition: all 0.3s;
+      width: auto;
+      margin-bottom: -1px;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+      animation: fadeIn 0.3s;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
       gap: 24px;
-      max-width: 900px;
-      margin: 0 auto;
     }
 
     .card {
@@ -62,19 +105,21 @@
       padding: 24px;
     }
 
-    .card h2 {
-      font-size: 1rem;
+    .card h3 {
+      font-size: 0.95rem;
       font-weight: 600;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
     }
 
     .badge {
       font-size: 0.65rem;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 4px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -82,39 +127,71 @@
 
     .badge.post { background: #7c3aed33; color: #a78bfa; }
     .badge.get  { background: #0369a133; color: #38bdf8; }
-    .badge.patch{ background: #d9770633; color: #fb923c; }
+    .badge.patch { background: #d9770633; color: #fb923c; }
 
     label {
       display: block;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       color: var(--muted);
-      margin-bottom: 5px;
+      margin-bottom: 6px;
       margin-top: 14px;
     }
 
-    input, textarea {
+    label.required::after {
+      content: " *";
+      color: var(--red);
+    }
+
+    input, textarea, select {
       width: 100%;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 6px;
       color: var(--text);
       font-size: 0.85rem;
-      padding: 9px 12px;
+      padding: 10px 12px;
       outline: none;
       transition: border-color 0.2s;
       font-family: inherit;
     }
 
-    input:focus, textarea:focus {
+    input:focus, textarea:focus, select:focus {
       border-color: var(--accent);
     }
 
-    textarea { resize: vertical; min-height: 70px; }
+    textarea { resize: vertical; min-height: 80px; }
 
-    button {
+    .input-group {
+      position: relative;
+    }
+
+    .copy-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--accent);
+      border: none;
+      color: white;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      margin-top: 14px;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-dim);
+    }
+
+    .input-group input {
+      padding-right: 60px;
+    }
+
+    button.primary {
       margin-top: 16px;
       width: 100%;
-      padding: 10px;
+      padding: 11px;
       background: var(--accent);
       color: #fff;
       border: none;
@@ -125,8 +202,25 @@
       transition: background 0.2s, opacity 0.2s;
     }
 
-    button:hover { background: var(--accent-dim); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary:hover { background: var(--accent-dim); }
+    button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      margin-right: 8px;
+    }
+
+    button.secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
 
     .result {
       margin-top: 14px;
@@ -134,14 +228,15 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 12px;
-      font-size: 0.78rem;
-      font-family: 'Consolas', monospace;
+      font-size: 0.75rem;
+      font-family: 'Consolas', 'Monaco', monospace;
       white-space: pre-wrap;
       word-break: break-all;
-      max-height: 200px;
+      max-height: 250px;
       overflow-y: auto;
       color: var(--muted);
       display: none;
+      line-height: 1.5;
     }
 
     .result.ok  { border-color: var(--green); color: var(--green); }
@@ -150,90 +245,237 @@
     .divider {
       border: none;
       border-top: 1px solid var(--border);
-      margin: 20px 0 4px;
+      margin: 20px 0;
     }
 
     .tip {
       font-size: 0.75rem;
       color: var(--muted);
-      margin-top: 10px;
-      line-height: 1.5;
+      margin-top: 12px;
+      line-height: 1.6;
     }
 
     .tip strong { color: var(--text); }
+
+    .info {
+      background: #0369a11a;
+      border: 1px solid #0369a155;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      margin-top: 12px;
+      color: #38bdf8;
+    }
+
+    .success-msg {
+      display: none;
+      background: #22c55e33;
+      border: 1px solid #22c55e55;
+      color: var(--green);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      margin-top: 8px;
+    }
+
+    .success-msg.show { display: block; }
+
+    .tokens-section {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+
+    .tokens-section h3 {
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .token-item {
+      margin-top: 10px;
+    }
+
+    .token-item label {
+      margin-top: 0;
+      margin-bottom: 3px;
+    }
+
+    .token-item input {
+      margin-bottom: 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-group button {
+      flex: 1;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--muted);
+    }
   </style>
 </head>
 <body>
 
 <header>
   <h1>FareShare <span>API Tester</span></h1>
-  <p>Test OTP Auth &amp; User Profile endpoints — for development only</p>
+  <p>Test backend endpoints without building the Android app — for development only</p>
 </header>
 
-<div class="grid">
+<div class="container">
 
-  <!-- ── AUTH: Login ── -->
-  <div class="card">
-    <h2><span class="badge post">POST</span> /api/auth/session</h2>
-
-    <label for="firebaseToken">Firebase ID Token</label>
-    <textarea id="firebaseToken" placeholder="Paste Firebase ID token from your Android app..."></textarea>
-
-    <button id="btnLogin" onclick="login()">Login / Create Session</button>
-    <pre id="loginResult" class="result"></pre>
-
-    <hr class="divider" />
-
-    <h2 style="margin-top:4px"><span class="badge post">POST</span> /api/auth/refresh</h2>
-
-    <label for="refreshToken">Refresh Token</label>
-    <input id="refreshToken" placeholder="Paste refresh token..." />
-
-    <button onclick="refreshToken()">Refresh Access Token</button>
-    <pre id="refreshResult" class="result"></pre>
-
-    <hr class="divider" />
-
-    <h2 style="margin-top:4px"><span class="badge post">POST</span> /api/auth/logout</h2>
-
-    <button onclick="logout()">Logout (uses refresh token above)</button>
-    <pre id="logoutResult" class="result"></pre>
+  <div class="tokens-section">
+    <h3>🔐 Token Management</h3>
+    <div class="token-item">
+      <label>Access Token</label>
+      <div class="input-group">
+        <input type="password" id="accessToken" placeholder="Paste access token here..." />
+        <button class="copy-btn" onclick="copyToClipboard('accessToken')">Copy</button>
+      </div>
+    </div>
+    <div class="token-item">
+      <label>Refresh Token</label>
+      <div class="input-group">
+        <input type="password" id="refreshToken" placeholder="Paste refresh token here..." />
+        <button class="copy-btn" onclick="copyToClipboard('refreshToken')">Copy</button>
+      </div>
+    </div>
+    <div class="btn-group" style="margin-top: 12px;">
+      <button class="secondary" onclick="saveTokens()">💾 Save to Local Storage</button>
+      <button class="secondary" onclick="loadTokens()">📥 Load from Local Storage</button>
+      <button class="secondary" onclick="clearTokens()">🗑️ Clear</button>
+    </div>
   </div>
 
-  <!-- ── USER PROFILE ── -->
-  <div class="card">
-    <h2><span class="badge get">GET</span> /api/users/me</h2>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab(this, 'auth')">🔐 Auth</button>
+    <button class="tab-btn" onclick="switchTab(this, 'users')">👤 Users</button>
+  </div>
 
-    <label for="accessToken">Access Token</label>
-    <input id="accessToken" placeholder="Paste access token from login..." />
+  <!-- ── AUTH TAB ── -->
+  <div id="auth" class="tab-content active">
+    <div class="grid">
 
-    <button onclick="getMe()">Get My Profile</button>
-    <pre id="getMeResult" class="result"></pre>
+      <!-- Create Session / Login -->
+      <div class="card">
+        <h3><span class="badge post">POST</span> /api/auth/session</h3>
 
-    <hr class="divider" />
+        <label for="firebaseToken" class="required">Firebase ID Token</label>
+        <textarea id="firebaseToken" placeholder="Paste your Firebase ID token..."></textarea>
 
-    <h2 style="margin-top:4px"><span class="badge patch">PATCH</span> /api/users/me</h2>
+        <div class="info">
+          💡 Get a Firebase token from your Android app or Firebase Console
+        </div>
 
-    <label for="fullName">Full Name</label>
-    <input id="fullName" placeholder="e.g. Hamid Ullah" />
+        <button class="primary" id="btnLogin" onclick="login()">🔓 Login / Create Session</button>
+        <pre id="loginResult" class="result"></pre>
+        <div id="loginSuccessMsg" class="success-msg">✓ Login successful! Tokens saved above.</div>
+      </div>
 
-    <label for="gender">Gender</label>
-    <input id="gender" placeholder="male / female / other" />
+      <!-- Refresh Token -->
+      <div class="card">
+        <h3><span class="badge post">POST</span> /api/auth/refresh</h3>
 
-    <label for="dob">Date of Birth</label>
-    <input id="dob" type="date" />
+        <label for="refreshTokenLocal" class="required">Refresh Token</label>
+        <input id="refreshTokenLocal" placeholder="Your refresh token..." />
 
-    <label for="photoUrl">Profile Photo URL</label>
-    <input id="photoUrl" placeholder="https://..." />
+        <button class="primary" onclick="refreshToken()">🔄 Refresh Access Token</button>
+        <pre id="refreshResult" class="result"></pre>
+        <div id="refreshSuccessMsg" class="success-msg">✓ Token refreshed successfully!</div>
+      </div>
 
-    <button onclick="updateMe()">Update Profile</button>
-    <pre id="updateResult" class="result"></pre>
+      <!-- Logout -->
+      <div class="card">
+        <h3><span class="badge post">POST</span> /api/auth/logout</h3>
 
-    <p class="tip">
-      <strong>Tip:</strong> Login first to get tokens. Copy the
-      <strong>accessToken</strong> here, and the <strong>refreshToken</strong>
-      to the Auth card above.
-    </p>
+        <label for="refreshTokenLogout" class="required">Refresh Token</label>
+        <input id="refreshTokenLogout" placeholder="Your refresh token..." />
+
+        <button class="primary" onclick="logout()" style="background: #ef4444;">🚪 Logout</button>
+        <pre id="logoutResult" class="result"></pre>
+        <div id="logoutSuccessMsg" class="success-msg">✓ Logged out successfully!</div>
+
+        <p class="tip">
+          <strong>ℹ️ Note:</strong> Use the token fields above or load from local storage.
+        </p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── USERS TAB ── -->
+  <div id="users" class="tab-content">
+    <div class="grid">
+
+      <!-- Get Profile -->
+      <div class="card">
+        <h3><span class="badge get">GET</span> /api/users/me</h3>
+
+        <label for="accessTokenGet" class="required">Access Token</label>
+        <input id="accessTokenGet" placeholder="Your access token..." />
+
+        <button class="primary" onclick="getMe()">👤 Get My Profile</button>
+        <pre id="getMeResult" class="result"></pre>
+
+        <p class="tip">
+          <strong>ℹ️ Tip:</strong> This will load your current profile data and populate the form below.
+        </p>
+      </div>
+
+      <!-- Update Profile -->
+      <div class="card">
+        <h3><span class="badge patch">PATCH</span> /api/users/me</h3>
+
+        <label for="accessTokenUpdate" class="required">Access Token</label>
+        <input id="accessTokenUpdate" placeholder="Your access token..." />
+
+        <label for="fullName">Full Name</label>
+        <input id="fullName" placeholder="e.g. John Doe" />
+
+        <label for="gender">Gender</label>
+        <select id="gender">
+          <option value="">Select...</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+          <option value="other">Other</option>
+        </select>
+
+        <label for="dob">Date of Birth</label>
+        <input id="dob" type="date" />
+
+        <label for="photoUrl">Profile Photo URL</label>
+        <input id="photoUrl" placeholder="https://example.com/photo.jpg" />
+
+        <button class="primary" onclick="updateMe()">💾 Update Profile</button>
+        <pre id="updateResult" class="result"></pre>
+        <div id="updateSuccessMsg" class="success-msg">✓ Profile updated successfully!</div>
+
+        <p class="tip">
+          <strong>ℹ️ Tip:</strong> Click "Get My Profile" first to load your current data, then modify and update.
+        </p>
+      </div>
+
+    </div>
   </div>
 
 </div>
@@ -241,6 +483,73 @@
 <script>
   const BASE = "";  // same origin
 
+  // ── Tab Switching ──
+  function switchTab(btn, tabId) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(tabId).classList.add("active");
+  }
+
+  // ── Token Management ──
+  function saveTokens() {
+    const accessToken = document.getElementById("accessToken").value.trim();
+    const refreshToken = document.getElementById("refreshToken").value.trim();
+    
+    if (!accessToken && !refreshToken) {
+      alert("⚠️ No tokens to save!");
+      return;
+    }
+    
+    localStorage.setItem("accessToken", accessToken);
+    localStorage.setItem("refreshToken", refreshToken);
+    alert("✓ Tokens saved to local storage!");
+  }
+
+  function loadTokens() {
+    const accessToken = localStorage.getItem("accessToken") || "";
+    const refreshToken = localStorage.getItem("refreshToken") || "";
+    
+    document.getElementById("accessToken").value = accessToken;
+    document.getElementById("refreshToken").value = refreshToken;
+    document.getElementById("accessTokenGet").value = accessToken;
+    document.getElementById("accessTokenUpdate").value = accessToken;
+    document.getElementById("refreshTokenLocal").value = refreshToken;
+    document.getElementById("refreshTokenLogout").value = refreshToken;
+    
+    if (accessToken || refreshToken) {
+      alert("✓ Tokens loaded from local storage!");
+    } else {
+      alert("ℹ️ No saved tokens found in local storage.");
+    }
+  }
+
+  function clearTokens() {
+    if (confirm("Are you sure you want to clear all saved tokens?")) {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+      document.getElementById("accessToken").value = "";
+      document.getElementById("refreshToken").value = "";
+      document.getElementById("accessTokenGet").value = "";
+      document.getElementById("accessTokenUpdate").value = "";
+      document.getElementById("refreshTokenLocal").value = "";
+      document.getElementById("refreshTokenLogout").value = "";
+      alert("✓ Tokens cleared!");
+    }
+  }
+
+  function copyToClipboard(id) {
+    const value = document.getElementById(id).value.trim();
+    if (!value) {
+      alert("Field is empty!");
+      return;
+    }
+    navigator.clipboard.writeText(value).then(() => {
+      alert("✓ Copied to clipboard!");
+    });
+  }
+
+  // ── API Calls ──
   function show(id, data, ok) {
     const el = document.getElementById(id);
     el.style.display = "block";
@@ -248,78 +557,142 @@
     el.textContent = JSON.stringify(data, null, 2);
   }
 
+  function showSuccess(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 3000);
+    }
+  }
+
   async function call(method, path, body, token) {
     const headers = { "Content-Type": "application/json" };
     if (token) headers["Authorization"] = "Bearer " + token;
-    const res = await fetch(BASE + path, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json();
-    return { ok: res.ok, json };
+    
+    try {
+      const res = await fetch(BASE + path, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const json = await res.json();
+      return { ok: res.ok, status: res.status, json };
+    } catch (e) {
+      return { ok: false, status: 0, json: { error: e.message } };
+    }
   }
 
+  // ── Auth Functions ──
   async function login() {
     const token = document.getElementById("firebaseToken").value.trim();
-    if (!token) return alert("Paste a Firebase ID token first.");
+    if (!token) return alert("⚠️ Please paste a Firebase ID token first.");
+    
     const btn = document.getElementById("btnLogin");
     btn.disabled = true;
+    btn.textContent = "🔄 Logging in...";
+    
     try {
       const { ok, json } = await call("POST", "/api/auth/session", { firebaseToken: token });
       show("loginResult", json, ok);
-      if (ok) {
-        document.getElementById("accessToken").value  = json.accessToken  || "";
-        document.getElementById("refreshToken").value = json.refreshToken || "";
+      
+      if (ok && json.accessToken && json.refreshToken) {
+        document.getElementById("accessToken").value = json.accessToken;
+        document.getElementById("refreshToken").value = json.refreshToken;
+        document.getElementById("accessTokenGet").value = json.accessToken;
+        document.getElementById("accessTokenUpdate").value = json.accessToken;
+        document.getElementById("refreshTokenLocal").value = json.refreshToken;
+        document.getElementById("refreshTokenLogout").value = json.refreshToken;
+        showSuccess("loginSuccessMsg");
       }
-    } catch (e) {
-      show("loginResult", { error: e.message }, false);
     } finally {
       btn.disabled = false;
+      btn.textContent = "🔓 Login / Create Session";
     }
   }
 
   async function refreshToken() {
-    const rt = document.getElementById("refreshToken").value.trim();
-    if (!rt) return alert("Paste a refresh token first.");
+    const rt = document.getElementById("refreshTokenLocal").value.trim();
+    if (!rt) return alert("⚠️ Please provide a refresh token.");
+    
     const { ok, json } = await call("POST", "/api/auth/refresh", { refreshToken: rt });
     show("refreshResult", json, ok);
-    if (ok && json.accessToken) document.getElementById("accessToken").value = json.accessToken;
+    
+    if (ok && json.accessToken) {
+      document.getElementById("accessToken").value = json.accessToken;
+      document.getElementById("accessTokenGet").value = json.accessToken;
+      document.getElementById("accessTokenUpdate").value = json.accessToken;
+      showSuccess("refreshSuccessMsg");
+    }
   }
 
   async function logout() {
-    const rt = document.getElementById("refreshToken").value.trim();
-    if (!rt) return alert("Paste a refresh token first.");
+    const rt = document.getElementById("refreshTokenLogout").value.trim();
+    if (!rt) return alert("⚠️ Please provide a refresh token.");
+    
+    if (!confirm("Are you sure you want to logout?")) return;
+    
     const { ok, json } = await call("POST", "/api/auth/logout", { refreshToken: rt });
     show("logoutResult", json, ok);
+    
+    if (ok) {
+      document.getElementById("refreshTokenLogout").value = "";
+      document.getElementById("refreshTokenLocal").value = "";
+      showSuccess("logoutSuccessMsg");
+    }
   }
 
+  // ── User Functions ──
   async function getMe() {
-    const at = document.getElementById("accessToken").value.trim();
-    if (!at) return alert("Paste an access token first.");
+    const at = document.getElementById("accessTokenGet").value.trim();
+    if (!at) return alert("⚠️ Please provide an access token.");
+    
     const { ok, json } = await call("GET", "/api/users/me", null, at);
     show("getMeResult", json, ok);
+    
     if (ok) {
       document.getElementById("fullName").value = json.full_name || "";
-      document.getElementById("gender").value   = json.gender    || "";
-      document.getElementById("dob").value      = json.date_of_birth ? json.date_of_birth.split("T")[0] : "";
+      document.getElementById("gender").value = json.gender || "";
+      document.getElementById("dob").value = json.date_of_birth ? json.date_of_birth.split("T")[0] : "";
       document.getElementById("photoUrl").value = json.profile_photo_url || "";
     }
   }
 
   async function updateMe() {
-    const at = document.getElementById("accessToken").value.trim();
-    if (!at) return alert("Paste an access token first.");
-    const body = {
-      full_name:         document.getElementById("fullName").value  || undefined,
-      gender:            document.getElementById("gender").value    || undefined,
-      date_of_birth:     document.getElementById("dob").value       || undefined,
-      profile_photo_url: document.getElementById("photoUrl").value  || undefined,
-    };
+    const at = document.getElementById("accessTokenUpdate").value.trim();
+    if (!at) return alert("⚠️ Please provide an access token.");
+    
+    const body = {};
+    const fullName = document.getElementById("fullName").value.trim();
+    const gender = document.getElementById("gender").value.trim();
+    const dob = document.getElementById("dob").value.trim();
+    const photoUrl = document.getElementById("photoUrl").value.trim();
+    
+    if (fullName) body.full_name = fullName;
+    if (gender) body.gender = gender;
+    if (dob) body.date_of_birth = dob;
+    if (photoUrl) body.profile_photo_url = photoUrl;
+    
+    if (Object.keys(body).length === 0) {
+      alert("⚠️ Please fill in at least one field.");
+      return;
+    }
+    
     const { ok, json } = await call("PATCH", "/api/users/me", body, at);
     show("updateResult", json, ok);
+    
+    if (ok) {
+      showSuccess("updateSuccessMsg");
+    }
   }
+
+  // ── On Page Load ──
+  document.addEventListener("DOMContentLoaded", () => {
+    // Optionally auto-load tokens from localStorage
+    // Uncomment below to auto-load on page load:
+    // loadTokens();
+  });
 </script>
 
 </body>
 </html>
+
