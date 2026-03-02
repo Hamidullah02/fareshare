@@ -6,28 +6,43 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.fareshare.auth.SessionManager
 import com.example.fareshare.network.ApiClient
+import com.example.fareshare.network.RefreshRequest
 import com.example.fareshare.network.UpdateProfileRequest
 import com.example.fareshare.network.UserResponse
 import kotlinx.coroutines.launch
 
 /**
  * Profile screen — shows user info and allows editing name, gender, date of birth.
+ * Also handles:
+ *   - Auto token refresh when the access token is expired (401)
+ *   - Logout (clears session and navigates back to phone screen)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(accessToken: String) {
+fun ProfileScreen(
+    accessToken: String,
+    onLogout: () -> Unit
+) {
+    val context = LocalContext.current
+    val session = remember { SessionManager(context) }
     val scope = rememberCoroutineScope()
-    val bearer = "Bearer $accessToken"
+
+    // Use stored access token as initial value, refreshable
+    var currentAccessToken by remember { mutableStateOf(accessToken) }
+    var bearer by remember { mutableStateOf("Bearer $accessToken") }
 
     var user by remember { mutableStateOf<UserResponse?>(null) }
     var isLoading by remember { mutableStateOf(true) }
@@ -35,21 +50,38 @@ fun ProfileScreen(accessToken: String) {
     var error by remember { mutableStateOf<String?>(null) }
     var successMsg by remember { mutableStateOf<String?>(null) }
 
-    // Editable fields
     var fullName by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf("") }
     var dob by remember { mutableStateOf("") }
 
+    // Refreshes the access token silently, then retries the given block
+    suspend fun <T> withFreshToken(block: suspend (bearer: String) -> T): T {
+        return try {
+            block(bearer)
+        } catch (e: retrofit2.HttpException) {
+            if (e.code() == 401) {
+                // Try to refresh
+                val rt = session.getRefreshToken()
+                    ?: throw Exception("Session expired. Please log in again.")
+                val refreshed = ApiClient.api.refresh(RefreshRequest(rt))
+                session.updateAccessToken(refreshed.accessToken)
+                currentAccessToken = refreshed.accessToken
+                bearer = "Bearer ${refreshed.accessToken}"
+                block(bearer) // retry once with new token
+            } else throw e
+        }
+    }
+
     // Load profile on first composition
     LaunchedEffect(Unit) {
         try {
-            val result = ApiClient.api.getMe(bearer)
+            val result = withFreshToken { ApiClient.api.getMe(it) }
             user = result
             fullName = result.full_name ?: ""
             gender = result.gender ?: ""
             dob = result.date_of_birth?.take(10) ?: ""
         } catch (e: Exception) {
-            error = "Failed to load profile: ${e.message}"
+            error = e.message ?: "Failed to load profile"
         } finally {
             isLoading = false
         }
@@ -57,18 +89,35 @@ fun ProfileScreen(accessToken: String) {
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("My Profile", fontWeight = FontWeight.Bold) })
+            TopAppBar(
+                title = { Text("My Profile", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = {
+                        scope.launch {
+                            // Tell backend to delete the session
+                            try {
+                                session.getRefreshToken()?.let {
+                                    ApiClient.api.logout(com.example.fareshare.network.LogoutRequest(it))
+                                }
+                            } catch (_: Exception) { /* ignore — clear locally anyway */ }
+                            session.clear()
+                            onLogout()
+                        }
+                    }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = "Logout"
+                        )
+                    }
+                }
+            )
         }
     ) { padding ->
         if (isLoading) {
             Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding),
+                Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator()
-            }
+            ) { CircularProgressIndicator() }
             return@Scaffold
         }
 
@@ -80,7 +129,7 @@ fun ProfileScreen(accessToken: String) {
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Avatar placeholder
+            // Avatar
             Box(
                 modifier = Modifier
                     .size(88.dp)
@@ -98,12 +147,10 @@ fun ProfileScreen(accessToken: String) {
 
             Spacer(Modifier.height(8.dp))
 
-            // Phone number (read-only)
             user?.phone_number?.let {
                 Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
 
-            // Trust score badge
             user?.let {
                 Spacer(Modifier.height(4.dp))
                 Surface(
@@ -121,8 +168,6 @@ fun ProfileScreen(accessToken: String) {
 
             Spacer(Modifier.height(32.dp))
 
-            // ── Editable fields ──────────────────────────────
-
             OutlinedTextField(
                 value = fullName,
                 onValueChange = { fullName = it; successMsg = null },
@@ -130,10 +175,7 @@ fun ProfileScreen(accessToken: String) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-
             Spacer(Modifier.height(12.dp))
-
-            // Gender dropdown (simple text field for now)
             OutlinedTextField(
                 value = gender,
                 onValueChange = { gender = it; successMsg = null },
@@ -142,9 +184,7 @@ fun ProfileScreen(accessToken: String) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-
             Spacer(Modifier.height(12.dp))
-
             OutlinedTextField(
                 value = dob,
                 onValueChange = { dob = it; successMsg = null },
@@ -156,7 +196,6 @@ fun ProfileScreen(accessToken: String) {
 
             Spacer(Modifier.height(24.dp))
 
-            // Error / success messages
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
@@ -166,23 +205,22 @@ fun ProfileScreen(accessToken: String) {
                 Spacer(Modifier.height(8.dp))
             }
 
-            // Save button
             Button(
                 onClick = {
-                    isSaving = true
-                    error = null
-                    successMsg = null
+                    isSaving = true; error = null; successMsg = null
                     scope.launch {
                         try {
-                            val updated = ApiClient.api.updateMe(
-                                bearer,
-                                UpdateProfileRequest(
-                                    full_name = fullName.ifBlank { null },
-                                    gender = gender.ifBlank { null },
-                                    date_of_birth = dob.ifBlank { null },
-                                    profile_photo_url = null
+                            val updated = withFreshToken {
+                                ApiClient.api.updateMe(
+                                    it,
+                                    UpdateProfileRequest(
+                                        full_name = fullName.ifBlank { null },
+                                        gender = gender.ifBlank { null },
+                                        date_of_birth = dob.ifBlank { null },
+                                        profile_photo_url = null
+                                    )
                                 )
-                            )
+                            }
                             user = updated
                             successMsg = "Profile updated ✓"
                         } catch (e: Exception) {
@@ -193,9 +231,7 @@ fun ProfileScreen(accessToken: String) {
                     }
                 },
                 enabled = !isSaving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(

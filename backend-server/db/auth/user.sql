@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS users (
     nid_back_url TEXT,
     selfie_url TEXT,
     nid_status VARCHAR(15) DEFAULT 'pending' CHECK (nid_status IN ('pending','verified','rejected')),
-    trust_score INT DEFAULT 50 CHECK (trust_score BETWEEN 0 AND 100),
+    trust_score FLOAT DEFAULT 5.0,
+    total_ratings INT DEFAULT 0,
+    rating_sum INT DEFAULT 0,
     is_blocked BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()

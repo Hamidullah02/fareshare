@@ -10,6 +10,7 @@ import retrofit2.http.POST
 
 data class LoginRequest(val firebaseToken: String)
 data class RefreshRequest(val refreshToken: String)
+data class LogoutRequest(val refreshToken: String)
 
 data class UpdateProfileRequest(
     val full_name: String?,
@@ -48,6 +49,9 @@ interface ApiService {
 
     @POST("api/auth/refresh")
     suspend fun refresh(@Body body: RefreshRequest): RefreshResponse
+
+    @POST("api/auth/logout")
+    suspend fun logout(@Body body: LogoutRequest)
 
     @GET("api/users/me")
     suspend fun getMe(@Header("Authorization") bearer: String): UserResponse

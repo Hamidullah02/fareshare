@@ -1,11 +1,13 @@
 package com.example.fareshare.auth
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -20,13 +22,19 @@ import kotlinx.coroutines.launch
 
 /**
  * Screen 2 — Enter the 6-digit OTP received via SMS.
- * On success: gets Firebase ID token → calls our backend → navigates to profile.
+ * On success:
+ *   1. Verifies OTP with Firebase
+ *   2. Gets Firebase ID token
+ *   3. Exchanges it with our backend for JWT tokens
+ *   4. Saves tokens to SharedPreferences
+ *   5. Navigates to ProfileScreen
  */
 @Composable
 fun OtpScreen(
     verificationId: String,
     onLoginSuccess: (accessToken: String, refreshToken: String) -> Unit
 ) {
+    val context = LocalContext.current
     var otp by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -72,21 +80,15 @@ fun OtpScreen(
 
         Button(
             onClick = {
-                if (otp.length != 6) {
-                    error = "Enter the 6-digit OTP"
-                    return@Button
-                }
+                if (otp.length != 6) { error = "Enter the 6-digit OTP"; return@Button }
                 isLoading = true
                 error = null
 
-                // 1. Build Firebase credential from OTP
                 val credential: PhoneAuthCredential =
                     PhoneAuthProvider.getCredential(verificationId, otp)
 
-                // 2. Sign in with Firebase
                 auth.signInWithCredential(credential)
                     .addOnSuccessListener { result ->
-                        // 3. Get Firebase ID token
                         result.user?.getIdToken(false)
                             ?.addOnSuccessListener { tokenResult ->
                                 val firebaseToken = tokenResult.token ?: run {
@@ -94,11 +96,13 @@ fun OtpScreen(
                                     error = "Could not get Firebase token"
                                     return@addOnSuccessListener
                                 }
-                                // 4. Send token to our backend
                                 scope.launch {
                                     try {
-                                        val response = ApiClient.api.login(
-                                            LoginRequest(firebaseToken)
+                                        val response = ApiClient.api.login(LoginRequest(firebaseToken))
+                                        // ✅ Save tokens so they survive app restarts
+                                        SessionManager(context).saveTokens(
+                                            response.accessToken,
+                                            response.refreshToken
                                         )
                                         isLoading = false
                                         onLoginSuccess(response.accessToken, response.refreshToken)
@@ -119,9 +123,7 @@ fun OtpScreen(
                     }
             },
             enabled = !isLoading,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
+            modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
