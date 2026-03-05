@@ -6,40 +6,48 @@ if (!process.env.DB_URL) {
   process.exit(1);
 }
 
-const pool = new Pool({
+const pgPool = new Pool({
   connectionString: process.env.DB_URL,
   ssl: { rejectUnauthorized: false },
-  max: 3,                        // keep low for Supabase free tier limit
-  min: 0,                        // don't hold idle connections open
-  idleTimeoutMillis: 10000,      // release idle connections after 10 s
+  max: 3,
+  min: 0,
+  idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 10000,
-  keepAlive: true,               // prevent server-side connection drops
+  keepAlive: true,
   keepAliveInitialDelayMillis: 10000,
 });
 
-pool.on("error", (err) => {
-  // Don't crash on stale client errors — pool will create a fresh one
+pgPool.on("error", (err) => {
   console.error("⚠️  pg pool error (non-fatal):", err.message);
 });
 
-/**
- * query — drop-in replacement for pool.query() that retries once on
- * "Connection terminated unexpectedly" (happens when Render's idle
- * connections get dropped by Supabase before the request arrives).
- */
-async function query(text, params) {
-  const retryErrors = ["Connection terminated", "ETIMEDOUT", "ECONNRESET"];
-  try {
-    return await pool.query(text, params);
-  } catch (err) {
-    const shouldRetry = retryErrors.some((msg) => err.message?.includes(msg));
-    if (shouldRetry) {
-      console.warn("⚡ DB connection dropped, retrying once…");
-      return await pool.query(text, params);
-    }
-    throw err;
-  }
-}
+const RETRY_SIGNALS = ["Connection terminated", "ETIMEDOUT", "ECONNRESET"];
 
-// Expose both pool (for transactions) and query (for simple calls)
-module.exports = { query, pool };
+/**
+ * Exported as an object so every service can keep using:
+ *   const pool = require("../../config/db");
+ *   pool.query(sql, params);
+ *
+ * .query() retries once on transient connection drops that happen
+ * when Render's idle connections are reset by Supabase.
+ */
+const db = {
+  // Retry-wrapped query — use this everywhere
+  async query(text, params) {
+    try {
+      return await pgPool.query(text, params);
+    } catch (err) {
+      const isRetryable = RETRY_SIGNALS.some((s) => err.message?.includes(s));
+      if (isRetryable) {
+        console.warn("⚡ DB connection dropped, retrying…");
+        return await pgPool.query(text, params);
+      }
+      throw err;
+    }
+  },
+
+  // Expose raw pool for transaction blocks (BEGIN/COMMIT/ROLLBACK)
+  get pool() { return pgPool; },
+};
+
+module.exports = db;

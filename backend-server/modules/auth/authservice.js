@@ -1,6 +1,6 @@
 const admin = require("../../config/firebase");
 const jwt = require("jsonwebtoken");
-const { query: pool } = require("../../config/db");
+const pool = require("../../config/db");
 const jwtConfig = require("../../config/jwt");
 
 // helper to find or create user
@@ -102,4 +102,5 @@ exports.logout = async (refreshToken) => {
     [refreshToken]
   );
 };
+
 
