@@ -20,6 +20,8 @@ const migrations = [
     // Phase 1 — User extension
     "./db/users/extend_users.sql",
     "./db/users/emergency_contacts.sql",
+    // Phase 2 — Rides
+    "./db/rides/rides.sql",
 ];
 
 async function migrate() {
