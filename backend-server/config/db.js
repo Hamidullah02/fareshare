@@ -6,19 +6,19 @@ if (!process.env.DB_URL) {
   process.exit(1);
 }
 
-// Append pgbouncer=true so prepared statements are disabled
-// (required when using Supabase connection pooler on port 6543)
-const connectionString = process.env.DB_URL.includes("pgbouncer=true")
-  ? process.env.DB_URL
-  : `${process.env.DB_URL}?pgbouncer=true`;
-
+// Use DB_URL directly — must be the Supabase Session-Mode pooler URL:
+// postgresql://postgres.[ref]:[pass]@aws-0-[region].pooler.supabase.com:5432/postgres
+// (Session mode, NOT transaction mode. Get it from Supabase → Settings → Database → Connection Pooling)
 const pool = new Pool({
-  connectionString,
+  connectionString: process.env.DB_URL,
   ssl: { rejectUnauthorized: false },
-  // Sane connection limits for Render free tier + PgBouncer
   max: 5,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 8000,
+});
+
+pool.on("error", (err) => {
+  console.error("Unexpected pool client error:", err.message);
 });
 
 module.exports = pool;
