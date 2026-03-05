@@ -1,0 +1,16 @@
+# ── Android App ──────────────────────────────────────────────────
+# Ignore all new/untracked files from the Android app directory.
+# Files already in the remote stay there; new changes won't be staged.
+app/
+
+# ── Backend secrets ───────────────────────────────────────────────
+backend-server/.env
+backend-server/serviceAccount.json
+
+# ── Node ─────────────────────────────────────────────────────────
+node_modules/
+backend-server/node_modules/
+
+# ── OS junk ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
