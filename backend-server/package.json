@@ -7,13 +7,16 @@
     "dev": "nodemon server.js"
   },
   "dependencies": {
+    "@mapbox/polyline": "^1.2.1",
     "@supabase/storage-js": "^2.98.0",
+    "@supabase/supabase-js": "^2.98.0",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "firebase-admin": "^13.6.1",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.1.0",
-    "pg": "^8.11.3"
+    "pg": "^8.11.3",
+    "ws": "^8.19.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.3"
