@@ -1,4 +1,4 @@
-const pool = require("../../config/db");
+const { query: pool } = require("../../config/db");
 
 // ── Profile ───────────────────
 
@@ -136,3 +136,4 @@ exports.deleteEmergencyContact = async (userId, contactId) => {
     throw Object.assign(new Error("Contact not found"), { status: 404 });
   }
 };
+

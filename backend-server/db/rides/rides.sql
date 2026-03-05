@@ -1,4 +1,3 @@
--- Enable PostGIS (Supabase already has it but safe to run again)
 CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TABLE IF NOT EXISTS rides (

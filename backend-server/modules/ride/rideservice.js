@@ -1,4 +1,4 @@
-const pool = require("../../config/db");
+const { query: pool } = require("../../config/db");
 const polyline = require("@mapbox/polyline");
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -505,3 +505,4 @@ exports.rateRide = async (raterId, rideId, body) => {
 
     return { rated: results.length };
 };
+

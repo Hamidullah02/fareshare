@@ -33,3 +33,4 @@ router.delete("/me/emergency-contacts/:id", auth, controller.deleteEmergencyCont
 router.get("/:id/public", auth, controller.getPublicProfile);
 
 module.exports = router;
+
