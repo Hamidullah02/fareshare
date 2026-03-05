@@ -17,6 +17,9 @@ const migrations = [
     "./db/auth/user.sql",
     "./db/auth/session.sql",
     "./db/auth/login_logs.sql",
+    // Phase 1 — User extension
+    "./db/users/extend_users.sql",
+    "./db/users/emergency_contacts.sql",
 ];
 
 async function migrate() {
