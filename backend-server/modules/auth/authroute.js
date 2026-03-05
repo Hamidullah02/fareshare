@@ -8,3 +8,4 @@ router.post("/refresh", rateLimit, controller.refreshToken);   // refresh access
 router.post("/logout", controller.logout);                     // logout
 
 module.exports = router;
+
