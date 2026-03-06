@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>FareShare Debug</title>
+    <style>
+        body {
+            font-family: monospace;
+            background: #111;
+            color: #eee;
+            padding: 20px;
+        }
+
+        h2 {
+            color: #2dd4bf;
+            margin: 20px 0 8px;
+        }
+
+        button {
+            background: #2dd4bf;
+            color: #111;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 4px 2px;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: .85;
+        }
+
+        pre {
+            background: #1e1e1e;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            border-left: 3px solid #2dd4bf;
+            white-space: pre-wrap;
+        }
+
+        .ok {
+            color: #4ade80;
+        }
+
+        .err {
+            color: #f87171;
+        }
+
+        input {
+            background: #222;
+            border: 1px solid #444;
+            color: #eee;
+            padding: 6px 10px;
+            border-radius: 6px;
+            width: 340px;
+        }
+
+        label {
+            color: #aaa;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1 style="color:#2dd4bf">🔧 FareShare Debug Panel</h1>
+
+    <h2>Database</h2>
+    <button onclick="get('/api/diagnostics/db')">Check DB Connection</button>
+
+    <h2>Auth</h2>
+    <div>
+        <label>Firebase ID Token:</label><br>
+        <input id="token" placeholder="paste firebase id token here" style="width:500px">
+    </div><br>
+    <button onclick="post('/api/auth/session', { firebaseToken: v('token') })">Login (create session)</button>
+
+    <div style="margin-top:8px">
+        <label>Refresh Token:</label><br>
+        <input id="refresh" placeholder="paste refresh token here" style="width:500px">
+    </div><br>
+    <button onclick="post('/api/auth/refresh', { refreshToken: v('refresh') })">Refresh Access Token</button>
+
+    <h2>Rides</h2>
+    <div>
+        <label>Bearer Access Token:</label><br>
+        <input id="bearer" placeholder="paste access token here" style="width:500px">
+    </div><br>
+    <button onclick="get('/api/rides?lat=23.8103&lng=90.4125&radius=5000', v('bearer'))">Get Nearby Rides
+        (Uttara)</button>
+
+    <h2>Users</h2>
+    <button onclick="get('/api/users/profile', v('bearer'))">My Profile</button>
+
+    <h2>Response</h2>
+    <pre id="out">— click a button to see the response —</pre>
+
+    <script>
+        const out = document.getElementById('out');
+        const v = id => document.getElementById(id).value.trim();
+
+        function show(data, ok) {
+            out.className = ok ? 'ok' : 'err';
+            out.textContent = JSON.stringify(data, null, 2);
+        }
+
+        async function get(url, token) {
+            out.className = ''; out.textContent = 'Loading…';
+            try {
+                const res = await fetch(url, token ? { headers: { Authorization: 'Bearer ' + token } } : {});
+                show(await res.json(), res.ok);
+            } catch (e) { show({ error: e.message }, false); }
+        }
+
+        async function post(url, body, token) {
+            out.className = ''; out.textContent = 'Loading…';
+            try {
+                const h = { 'Content-Type': 'application/json' };
+                if (token) h['Authorization'] = 'Bearer ' + token;
+                const res = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body) });
+                show(await res.json(), res.ok);
+            } catch (e) { show({ error: e.message }, false); }
+        }
+    </script>
+</body>
+
+</html>
