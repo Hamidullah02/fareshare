@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FareShare — DB Connection Test</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0e17;
+            color: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+        }
+
+        h1 span {
+            color: #2dd4bf;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-bottom: 36px;
+        }
+
+        .card {
+            background: #111827;
+            border: 1px solid #1c2537;
+            border-radius: 18px;
+            padding: 28px;
+            width: 100%;
+            max-width: 520px;
+        }
+
+        .check-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 0;
+            border-bottom: 1px solid #1c2537;
+        }
+
+        .check-row:last-child {
+            border-bottom: none;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: #475569;
+            transition: background 0.3s;
+        }
+
+        .dot.ok {
+            background: #22c55e;
+            box-shadow: 0 0 8px #22c55e88;
+        }
+
+        .dot.fail {
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef444488;
+        }
+
+        .dot.checking {
+            background: #f59e0b;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        .check-label {
+            font-size: 0.95rem;
+            font-weight: 500;
+            flex: 1;
+        }
+
+        .check-detail {
+            font-size: 0.78rem;
+            color: #94a3b8;
+            font-family: monospace;
+        }
+
+        .btn {
+            margin-top: 24px;
+            width: 100%;
+            padding: 14px;
+            background: #2dd4bf;
+            color: #0a0e17;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.85;
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .result-box {
+            margin-top: 18px;
+            background: #0a0e17;
+            border: 1px solid #1c2537;
+            border-radius: 10px;
+            padding: 14px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            white-space: pre-wrap;
+            word-break: break-all;
+            display: none;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .nav-links {
+            margin-top: 28px;
+            display: flex;
+            gap: 16px;
+        }
+
+        .nav-links a {
+            color: #94a3b8;
+            font-size: 0.85rem;
+            text-decoration: none;
+        }
+
+        .nav-links a:hover {
+            color: #2dd4bf;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>FareShare <span>Diagnostics</span></h1>
+    <p class="subtitle">Database &amp; Server Connection Test</p>
+
+    <div class="card">
+        <!-- Server reachable -->
+        <div class="check-row">
+            <div class="dot" id="dot-server"></div>
+            <span class="check-label">Server reachable</span>
+            <span class="check-detail" id="detail-server">–</span>
+        </div>
+
+        <!-- DB connected -->
+        <div class="check-row">
+            <div class="dot" id="dot-db"></div>
+            <span class="check-label">Database connected</span>
+            <span class="check-detail" id="detail-db">–</span>
+        </div>
+
+        <!-- DB round-trip time -->
+        <div class="check-row">
+            <div class="dot" id="dot-rtt"></div>
+            <span class="check-label">DB query round-trip</span>
+            <span class="check-detail" id="detail-rtt">–</span>
+        </div>
+
+        <!-- DB host info -->
+        <div class="check-row">
+            <div class="dot" id="dot-host"></div>
+            <span class="check-label">DB host type</span>
+            <span class="check-detail" id="detail-host">–</span>
+        </div>
+
+        <button class="btn" id="runBtn" onclick="runTest()">Run Test</button>
+
+        <pre class="result-box" id="resultBox"></pre>
+    </div>
+
+    <div class="nav-links">
+        <a href="/test.html">← API Test Page</a>
+        <a href="/">Home</a>
+    </div>
+
+    <script>
+        const BASE = '';   // same origin
+
+        function setDot(id, state) {
+            const el = document.getElementById('dot-' + id);
+            el.className = 'dot ' + state;
+        }
+        function setDetail(id, text) {
+            document.getElementById('detail-' + id).textContent = text;
+        }
+
+        async function runTest() {
+            const btn = document.getElementById('runBtn');
+            const box = document.getElementById('resultBox');
+            btn.disabled = true;
+            btn.textContent = 'Testing…';
+            box.style.display = 'none';
+            box.textContent = '';
+
+            // Reset dots
+            ['server', 'db', 'rtt', 'host'].forEach(k => setDot(k, 'checking'));
+            ['server', 'db', 'rtt', 'host'].forEach(k => setDetail(k, '…'));
+
+            const t0 = performance.now();
+
+            try {
+                const res = await fetch(BASE + '/api/diagnostics/db', {
+                    method: 'GET',
+                    cache: 'no-store'
+                });
+
+                const serverMs = Math.round(performance.now() - t0);
+                setDot('server', 'ok');
+                setDetail('server', `${serverMs} ms`);
+
+                const data = await res.json();
+
+                box.style.display = 'block';
+                box.textContent = JSON.stringify(data, null, 2);
+
+                if (res.ok && data.db === 'connected') {
+                    setDot('db', 'ok');
+                    setDetail('db', 'Connected ✓');
+
+                    setDot('rtt', data.queryMs < 300 ? 'ok' : 'fail');
+                    setDetail('rtt', `${data.queryMs} ms`);
+
+                    const host = data.dbHost || '';
+                    const isPooler = host.includes('pooler.supabase.com');
+                    setDot('host', isPooler ? 'ok' : 'fail');
+                    setDetail('host', isPooler
+                        ? 'Session pooler ✓'
+                        : (host ? `⚠ Direct: ${host}` : 'Unknown'));
+                } else {
+                    setDot('db', 'fail');
+                    setDetail('db', data.error || 'Failed');
+                    setDot('rtt', 'fail');
+                    setDetail('rtt', '–');
+                    setDot('host', 'fail');
+                    setDetail('host', data.dbHost || '–');
+                }
+            } catch (err) {
+                setDot('server', 'fail');
+                setDetail('server', 'Unreachable');
+                ['db', 'rtt', 'host'].forEach(k => { setDot(k, 'fail'); setDetail(k, '–'); });
+                box.style.display = 'block';
+                box.textContent = 'Fetch error: ' + err.message;
+            }
+
+            btn.disabled = false;
+            btn.textContent = 'Run Test Again';
+        }
+
+        // Auto-run on load
+        window.addEventListener('load', runTest);
+    </script>
+</body>
+
+</html>
