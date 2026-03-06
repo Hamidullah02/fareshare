@@ -8,7 +8,6 @@ if (!process.env.DB_URL) {
 
 const pool = new Pool({
   connectionString: process.env.DB_URL,
-  // SSL required for Render's external URL, not needed on internal network
   ssl: process.env.DB_URL.includes("render.com")
     ? { rejectUnauthorized: false }
     : false,
