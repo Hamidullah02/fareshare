@@ -6,6 +6,12 @@ if (!process.env.DB_URL) {
   process.exit(1);
 }
 
+// Log connection target on startup (password hidden)
+try {
+  const u = new URL(process.env.DB_URL);
+  console.log(`🔌 DB → ${u.hostname}:${u.port || 5432}/${u.pathname.slice(1)}`);
+} catch (_) { console.warn("⚠️  Could not parse DB_URL"); }
+
 const pgPool = new Pool({
   connectionString: process.env.DB_URL,
   ssl: { rejectUnauthorized: false },
