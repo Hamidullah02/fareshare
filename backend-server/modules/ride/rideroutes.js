@@ -24,3 +24,4 @@ router.post("/:id/join/:reqId/reject", auth, controller.rejectJoinRequest);
 router.post("/:id/rate", auth, controller.rateRide);
 
 module.exports = router;
+

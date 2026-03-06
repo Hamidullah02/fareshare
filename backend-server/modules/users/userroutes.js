@@ -34,3 +34,4 @@ router.get("/:id/public", auth, controller.getPublicProfile);
 
 module.exports = router;
 
+

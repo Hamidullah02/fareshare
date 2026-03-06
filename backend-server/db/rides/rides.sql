@@ -3,7 +3,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE TABLE IF NOT EXISTS rides (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     creator_id          UUID REFERENCES users(id) ON DELETE CASCADE,
-
+    
     -- Route
     pickup_lat          DOUBLE PRECISION NOT NULL,
     pickup_lng          DOUBLE PRECISION NOT NULL,
@@ -12,18 +12,16 @@ CREATE TABLE IF NOT EXISTS rides (
     pickup_address      TEXT NOT NULL,
     destination_address TEXT NOT NULL,
 
-    -- PostGIS geometry for route-proximity matching
+    --geometry for route-proximity matching
     route_geometry      GEOGRAPHY(LINESTRING, 4326),
     encoded_polyline    TEXT,
 
     -- Settings
     scheduled_at        TIMESTAMP NOT NULL,
-    vehicle_type        VARCHAR(20) NOT NULL
-                            CHECK (vehicle_type IN ('CNG', 'Bike', 'Car', 'Rickshaw', 'EasyBike')),
+    vehicle_type        VARCHAR(20) NOT NULL CHECK (vehicle_type IN ('CNG', 'Bike', 'Car', 'Rickshaw', 'EasyBike')),
     max_passengers      INT DEFAULT 2 CHECK (max_passengers BETWEEN 1 AND 4),
     community_only      BOOLEAN DEFAULT false,
-    gender_preference   VARCHAR(10) DEFAULT 'any'
-                            CHECK (gender_preference IN ('any', 'male', 'female')),
+    gender_preference   VARCHAR(10) DEFAULT 'any' CHECK (gender_preference IN ('any', 'male', 'female')),
     notes               TEXT,
 
     -- Finance
@@ -31,8 +29,7 @@ CREATE TABLE IF NOT EXISTS rides (
     fare_per_person     INT,
 
     -- Lifecycle
-    status              VARCHAR(20) DEFAULT 'OPEN'
-                            CHECK (status IN ('OPEN', 'ACTIVE', 'LOCKED', 'COMPLETED', 'CANCELLED')),
+    status              VARCHAR(20) DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ACTIVE', 'LOCKED', 'COMPLETED', 'CANCELLED')),
     created_at          TIMESTAMP DEFAULT NOW(),
     locked_at           TIMESTAMP,
     completed_at        TIMESTAMP,
