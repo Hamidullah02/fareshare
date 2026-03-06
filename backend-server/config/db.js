@@ -15,6 +15,7 @@ try {
 const pgPool = new Pool({
   connectionString: process.env.DB_URL,
   ssl: { rejectUnauthorized: false },
+  family: 4,               // Force IPv4 — Render's Linux defaults to IPv6, Supabase pooler needs IPv4
   max: 3,
   min: 0,
   idleTimeoutMillis: 10000,
