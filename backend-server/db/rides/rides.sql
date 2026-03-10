@@ -11,12 +11,11 @@ CREATE TABLE IF NOT EXISTS rides (
     destination_lng     DOUBLE PRECISION NOT NULL,
     pickup_address      TEXT NOT NULL,
     destination_address TEXT NOT NULL,
+    --route-proximity matching
 
-    --geometry for route-proximity matching
     route_geometry      GEOGRAPHY(LINESTRING, 4326),
     encoded_polyline    TEXT,
 
-    -- Settings
     scheduled_at        TIMESTAMP NOT NULL,
     vehicle_type        VARCHAR(20) NOT NULL CHECK (vehicle_type IN ('CNG', 'Bike', 'Car', 'Rickshaw', 'EasyBike')),
     max_passengers      INT DEFAULT 2 CHECK (max_passengers BETWEEN 1 AND 4),
@@ -24,11 +23,9 @@ CREATE TABLE IF NOT EXISTS rides (
     gender_preference   VARCHAR(10) DEFAULT 'any' CHECK (gender_preference IN ('any', 'male', 'female')),
     notes               TEXT,
 
-    -- Finance
     estimated_fare      INT NOT NULL,
     fare_per_person     INT,
 
-    -- Lifecycle
     status              VARCHAR(20) DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ACTIVE', 'LOCKED', 'COMPLETED', 'CANCELLED')),
     created_at          TIMESTAMP DEFAULT NOW(),
     locked_at           TIMESTAMP,
@@ -36,10 +33,7 @@ CREATE TABLE IF NOT EXISTS rides (
     cancelled_at        TIMESTAMP
 );
 
--- Spatial index for fast ST_DWithin queries
-CREATE INDEX IF NOT EXISTS rides_route_gix ON rides USING GIST (route_geometry);
-
--- ── Passengers (join requests) ────────────────────────────────────
+-- ── Passengers (join requests) 
 
 CREATE TABLE IF NOT EXISTS ride_passengers (
     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -54,7 +48,7 @@ CREATE TABLE IF NOT EXISTS ride_passengers (
     UNIQUE(ride_id, user_id)
 );
 
--- ── Ratings ───────────────────────────────────────────────────────
+-- ── Ratings 
 
 CREATE TABLE IF NOT EXISTS ride_ratings (
     id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
