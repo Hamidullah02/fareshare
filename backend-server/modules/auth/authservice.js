@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const pool = require("../../config/db");
 const jwtConfig = require("../../config/jwt");
 
-// helper to find or create user
+// find or create user
 async function findOrCreateUser(firebaseUser) {
   const { uid, phone_number } = firebaseUser;
 
@@ -23,7 +23,7 @@ async function findOrCreateUser(firebaseUser) {
   return created.rows[0];
 }
 
-// generate JWT tokens
+// JWT tokens gen
 function generateTokens(user) {
   const payload = { id: user.id, firebaseUid: user.firebase_uid };
 
@@ -38,7 +38,7 @@ function generateTokens(user) {
   return { accessToken, refreshToken };
 }
 
-// create session (login)
+// create-session (login)
 exports.createSession = async (firebaseToken, ip = null, userAgent = null) => {
   // verify Firebase token
   const decoded = await admin.auth().verifyIdToken(firebaseToken);
@@ -52,9 +52,9 @@ exports.createSession = async (firebaseToken, ip = null, userAgent = null) => {
   // generate tokens
   const tokens = generateTokens(user);
 
-  // save refresh token in DB
+  // save refresh-tkn to DB
   const expiryDate = new Date();
-  expiryDate.setDate(expiryDate.getDate() + 30); // 30 days
+  expiryDate.setDate(expiryDate.getDate() + 30); //days
 
   await pool.query(
     `INSERT INTO sessions (user_id, refresh_token, ip_address, user_agent, expires_at)
@@ -70,7 +70,7 @@ exports.refreshAccessToken = async (refreshToken) => {
   try {
     const payload = jwt.verify(refreshToken, jwtConfig.refreshSecret);
 
-    // check token in DB, make sure it's not revoked and not expired
+    // check token in DBd
     const session = await pool.query(
       "SELECT * FROM sessions WHERE user_id = $1 AND refresh_token = $2 AND is_revoked = false AND expires_at > NOW()",
       [payload.id, refreshToken]
@@ -98,7 +98,7 @@ exports.refreshAccessToken = async (refreshToken) => {
 // logout (soft revoke)
 exports.logout = async (refreshToken) => {
   await pool.query(
-    "UPDATE sessions SET is_revoked = true WHERE refresh_token = $1", 
+    "UPDATE sessions SET is_revoked = true WHERE refresh_token = $1",
     [refreshToken]
   );
 };

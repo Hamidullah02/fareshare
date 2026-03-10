@@ -17,7 +17,6 @@ module.exports = (req, res, next) => {
     const record = requests.get(ip);
 
     if (!record || now > record.resetAt) {
-        // First request or window expired — reset
         requests.set(ip, { count: 1, resetAt: now + WINDOW_MS });
         return next();
     }
