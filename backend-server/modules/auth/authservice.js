@@ -52,7 +52,7 @@ exports.createSession = async (firebaseToken, ip = null, userAgent = null) => {
   // generate tokens
   const tokens = generateTokens(user);
 
-  // save refresh-tkn to DB
+  //save refresh-tkn to DB
   const expiryDate = new Date();
   expiryDate.setDate(expiryDate.getDate() + 30); //days
 
@@ -95,7 +95,7 @@ exports.refreshAccessToken = async (refreshToken) => {
   }
 };
 
-// logout (soft revoke)
+// logout 
 exports.logout = async (refreshToken) => {
   await pool.query(
     "UPDATE sessions SET is_revoked = true WHERE refresh_token = $1",
