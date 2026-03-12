@@ -1,45 +1,47 @@
 require("dotenv").config();
-const { createClient } = require("@supabase/supabase-js");
+const cloudinary = require("cloudinary").v2;
+const streamifier = require("streamifier");
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_KEY;
-
-// Lazy singleton — created on first upload, not at startup
-let _supabase = null;
-function getClient() {
-    if (!_supabase) {
-        if (!supabaseUrl || !supabaseKey) {
-            throw new Error("SUPABASE_URL and SUPABASE_KEY must be set in .env");
-        }
-        _supabase = createClient(supabaseUrl, supabaseKey);
-    }
-    return _supabase;
-}
+// Configure Cloudinary from the environment variables the user provided
+cloudinary.config({
+    cloud_name: process.env.CLOUD_NAME,
+    api_key: process.env.STORAGE_API,
+    api_secret: process.env.STORAGE_API_SECRET,
+});
 
 /**
- * Uploads a file buffer to Supabase Storage.
- * @param {Buffer} buffer        - File buffer from Multer
- * @param {string} originalName  - Original filename (to extract extension)
+ * Uploads a file buffer directly to Cloudinary via stream.
+ * @param {Buffer} buffer        - File buffer from Multer memory limits
+ * @param {string} originalName  - Original filename (kept for logging/fallback)
  * @param {string} folder        - Bucket folder: 'profiles' | 'nids' | 'selfies'
- * @returns {Promise<string>}    Public URL of the uploaded file
+ * @returns {Promise<string>}    Secure HTTPS URL of the uploaded image
  */
-exports.uploadImage = async (buffer, originalName, folder) => {
-    const supabase = getClient();
-    const ext = originalName.split(".").pop();
-    const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
+exports.uploadImage = (buffer, originalName, folder) => {
+    return new Promise((resolve, reject) => {
+        if (!process.env.STORAGE_API || !process.env.STORAGE_API_SECRET || !process.env.CLOUD_NAME) {
+            return reject(new Error("Cloudinary credentials missing in .env (CLOUD_NAME, STORAGE_API, STORAGE_API_SECRET)"));
+        }
 
-    const { error } = await supabase.storage
-        .from("fareshare-bucket")
-        .upload(fileName, buffer, {
-            contentType: `image/${ext}`,
-            upsert: false,
-        });
+        const ext = originalName.split(".").pop();
+        const publicId = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
-    if (error) throw new Error(`Upload failed: ${error.message}`);
+        const uploadStream = cloudinary.uploader.upload_stream(
+            {
+                folder: `fareshare/${folder}`,
+                public_id: publicId,
+                resource_type: "image",
+                format: ext !== "blob" ? ext : "jpg", // default to jpg if unknown
+            },
+            (error, result) => {
+                if (result) {
+                    resolve(result.secure_url);
+                } else {
+                    reject(new Error(`Cloudinary Upload failed: ${error?.message || 'Unknown error'}`));
+                }
+            }
+        );
 
-    const { data: urlData } = supabase.storage
-        .from("fareshare-bucket")
-        .getPublicUrl(fileName);
-
-    return urlData.publicUrl;
+        // Turn the buffer into a readable stream and pipe it to Cloudinary
+        streamifier.createReadStream(buffer).pipe(uploadStream);
+    });
 };
