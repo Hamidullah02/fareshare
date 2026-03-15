@@ -15,8 +15,9 @@ router.patch("/:id", auth, controller.updateRide);
 router.delete("/:id", auth, controller.cancelRide);
 router.patch("/:id/lock", auth, controller.lockRide);
 router.patch("/:id/complete", auth, controller.completeRide);
+router.delete("/:id/delete", auth, controller.deleteRide);
 
-// ── Join Requests ────────────────────────────────────────────────
+// ── Join Requets ────────────────────────────────────────────────
 router.post("/:id/join", auth, controller.joinRide);
 router.delete("/:id/leave", auth, controller.leaveRide);
 router.get("/:id/join", auth, controller.getJoinRequests);

@@ -218,10 +218,24 @@ exports.cancelRide = async (creatorId, rideId) => {
          WHERE id = $1 RETURNING *`,
         [rideId]
     );
+
     // Auto-reject all pending requests
     await pool.query(
         `UPDATE ride_passengers SET status = 'rejected', resolved_at = NOW()
          WHERE ride_id = $1 AND status = 'pending'`,
+        [rideId]
+    );
+    return result.rows[0];
+};
+
+exports.deleteRide = async (creatorId, rideId) => {
+    const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
+    if (!ride.rows[0]) throw httpErr("Ride not found", 404);
+    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (ride.rows[0].status !== "OPEN") throw httpErr("Ride must be OPEN to delete", 400);
+
+    const result = await pool.query(
+        `DELETE FROM rides WHERE id = $1 RETURNING *`,
         [rideId]
     );
     return result.rows[0];
@@ -439,17 +453,10 @@ exports.rejectJoinRequest = async (creatorId, rideId, reqId) => {
 
 // ── Rate Ride ─────────────────────────────────────────────────────
 
-/**
- * Submit ratings after a COMPLETED ride.
- * body.ratings = [{ rated_user_id: "uuid", score: 1-5 }, ...]
- * Updates each rated user's trust_score from their last 20 ratings.
- */
 exports.rateRide = async (raterId, rideId, body) => {
     const { ratings } = body;
     if (!Array.isArray(ratings) || ratings.length === 0)
         throw httpErr("ratings must be a non-empty array");
-
-    // Verify ride is completed and rater participated
     const ride = await pool.query(`SELECT status FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
     if (ride.rows[0].status !== "COMPLETED") throw httpErr("Can only rate a COMPLETED ride", 400);
@@ -465,7 +472,7 @@ exports.rateRide = async (raterId, rideId, body) => {
     const results = [];
     for (const { rated_user_id, score } of ratings) {
         if (!rated_user_id || !score) continue;
-        if (rated_user_id === raterId) continue; // Can't rate yourself
+        if (rated_user_id === raterId) continue;
 
         try {
             const r = await pool.query(
@@ -501,13 +508,14 @@ exports.rateRide = async (raterId, rideId, body) => {
                  WHERE id = $1`,
                 [rated_user_id]
             );
-        } catch (_) { /* skip duplicates */ }
+        } catch (_) {
+            throw httpErr("Failed to rate user", 500);
+        }
     }
 
     return { rated: results.length };
 };
 
-// ── Route Options ─────────────────────────────────────────────────
 
 /**
  * Fetch 1-3 route options from Google Routes API.
@@ -515,7 +523,7 @@ exports.rateRide = async (raterId, rideId, body) => {
  */
 exports.computeRouteOptions = async (data) => {
     const { origin_lat, origin_lng, destination_lat, destination_lng,
-            avoid_tolls, avoid_highways } = data;
+        avoid_tolls, avoid_highways } = data;
 
     if (!origin_lat || !origin_lng || !destination_lat || !destination_lng)
         throw httpErr("origin_lat, origin_lng, destination_lat, destination_lng are required");

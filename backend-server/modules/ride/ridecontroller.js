@@ -42,6 +42,13 @@ exports.cancelRide = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
+exports.deleteRide = async (req, res, next) => {
+    try {
+        const ride = await rideService.deleteRide(req.user.id, req.params.id);
+        res.json(ride);
+    } catch (err) { next(err); }
+};
+
 exports.lockRide = async (req, res, next) => {
     try {
         const ride = await rideService.lockRide(req.user.id, req.params.id);
