@@ -1,6 +1,10 @@
 package com.example.fareshare.profile
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,9 +20,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.fareshare.auth.SessionManager
 import com.example.fareshare.network.ApiClient
 import com.example.fareshare.network.RefreshRequest
@@ -26,6 +33,9 @@ import com.example.fareshare.network.UpdateProfileRequest
 import com.example.fareshare.network.UserResponse
 import com.example.fareshare.ui.theme.*
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,12 +44,14 @@ fun ProfileScreen(
     onLogout: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var bearer by remember { mutableStateOf("Bearer $accessToken") }
 
     var user by remember { mutableStateOf<UserResponse?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var isEditing by remember { mutableStateOf(false) }
+    var isUploadingPhoto by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var successMsg by remember { mutableStateOf<String?>(null) }
 
@@ -48,6 +60,36 @@ fun ProfileScreen(
     var gender by remember { mutableStateOf("") }
     var dob by remember { mutableStateOf("") }
     var community by remember { mutableStateOf("") }
+
+    // Image picker launcher
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isUploadingPhoto = true
+            error = null
+            try {
+                val inputStream = context.contentResolver.openInputStream(uri)
+                    ?: throw Exception("Cannot open image")
+                val bytes = inputStream.readBytes()
+                inputStream.close()
+
+                val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+                val requestBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+                val part = MultipartBody.Part.createFormData("image", "photo.jpg", requestBody)
+
+                val updatedUser = ApiClient.api.uploadPhoto(bearer, part)
+                user = updatedUser
+                name = updatedUser.full_name ?: name
+                successMsg = "Photo updated!"
+            } catch (e: Exception) {
+                error = "Photo upload failed: ${e.message}"
+            } finally {
+                isUploadingPhoto = false
+            }
+        }
+    }
 
     suspend fun loadProfile() {
         try {
@@ -81,7 +123,7 @@ fun ProfileScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(220.dp)
                     .background(
                         Brush.verticalGradient(colors = listOf(TealDim, Obsidian))
                     )
@@ -91,24 +133,72 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    // Avatar
+                    // ── Avatar (clickable when editing) ──────────
                     Box(
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(88.dp)
                             .clip(CircleShape)
                             .background(Surface2)
                             .then(
-                                if (user != null) Modifier else Modifier
+                                if (isEditing) Modifier.clickable {
+                                    imagePickerLauncher.launch("image/*")
+                                } else Modifier
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = (user?.full_name?.firstOrNull()?.uppercase() ?: "?"),
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Teal400
-                        )
+                        val photoUrl = user?.profile_photo_url
+                        if (!photoUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = photoUrl,
+                                contentDescription = "Profile photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Text(
+                                text = (user?.full_name?.firstOrNull()?.uppercase() ?: "?"),
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Teal400
+                            )
+                        }
+
+                        // Upload-in-progress overlay
+                        if (isUploadingPhoto) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                    color = Teal400,
+                                    strokeWidth = 2.5.dp
+                                )
+                            }
+                        }
+
+                        // Camera icon badge visible only while editing
+                        if (isEditing && !isUploadingPhoto) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(Teal400),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.CameraAlt,
+                                    contentDescription = "Change photo",
+                                    tint = Obsidian,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
+
                     Spacer(Modifier.height(10.dp))
                     Text(
                         user?.full_name ?: "Your Profile",
@@ -118,6 +208,13 @@ fun ProfileScreen(
                         user?.phone_number ?: "--",
                         fontSize = 13.sp, color = TextSecond
                     )
+                    if (isEditing) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Tap avatar to change photo",
+                            fontSize = 11.sp, color = Teal400
+                        )
+                    }
                 }
             }
 
@@ -185,7 +282,7 @@ fun ProfileScreen(
                                 isEditing = true
                             }
                         },
-                        enabled = !isSaving,
+                        enabled = !isSaving && !isUploadingPhoto,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Teal400),
                         border = ButtonDefaults.outlinedButtonBorder.copy(),
@@ -238,7 +335,7 @@ fun ProfileScreen(
                     DarkTextField("Community Tag", community, isEditing) { community = it }
                 }
 
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(16.dp))
 
                 // ── Logout ─────────────────────────────────────────
                 Padding20 {
@@ -259,7 +356,7 @@ fun ProfileScreen(
                             containerColor = RedBright.copy(alpha = 0.15f),
                             contentColor = RedBright
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) { Text("Log Out", fontWeight = FontWeight.SemiBold) }
                 }
