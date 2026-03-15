@@ -98,3 +98,10 @@ exports.rateRide = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
+exports.getRouteOptions = async (req, res, next) => {
+    try {
+        const routes = await rideService.computeRouteOptions(req.body);
+        res.json({ routes });
+    } catch (err) { next(err); }
+};
+

@@ -1,5 +1,6 @@
 const pool = require("../../config/db");
 const polyline = require("@mapbox/polyline");
+const { getRouteOptions } = require("../../utils/routeOptions");
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -506,4 +507,25 @@ exports.rateRide = async (raterId, rideId, body) => {
     return { rated: results.length };
 };
 
+// ── Route Options ─────────────────────────────────────────────────
+
+/**
+ * Fetch 1-3 route options from Google Routes API.
+ * Returns parsed routes with polyline, duration, distance, and fare estimate.
+ */
+exports.computeRouteOptions = async (data) => {
+    const { origin_lat, origin_lng, destination_lat, destination_lng,
+            avoid_tolls, avoid_highways } = data;
+
+    if (!origin_lat || !origin_lng || !destination_lat || !destination_lng)
+        throw httpErr("origin_lat, origin_lng, destination_lat, destination_lng are required");
+
+    const routes = await getRouteOptions(
+        { lat: parseFloat(origin_lat), lng: parseFloat(origin_lng) },
+        { lat: parseFloat(destination_lat), lng: parseFloat(destination_lng) },
+        { avoidTolls: !!avoid_tolls, avoidHighways: !!avoid_highways }
+    );
+
+    return routes;
+};
 

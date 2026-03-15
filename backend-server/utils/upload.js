@@ -10,7 +10,7 @@ cloudinary.config({
 });
 
 /**
- * Uploads a file buffer directly to Cloudinary via stream.
+ * Uploads a file buffer     directly to Cloudinary via stream.
  * @param {Buffer} buffer        - File buffer from Multer memory limits
  * @param {string} originalName  - Original filename (kept for logging/fallback)
  * @param {string} folder        - Bucket folder: 'profiles' | 'nids' | 'selfies'
