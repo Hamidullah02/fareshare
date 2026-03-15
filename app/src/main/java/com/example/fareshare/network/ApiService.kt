@@ -1,5 +1,7 @@
 package com.example.fareshare.network
 
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.*
 
 // ── Auth request/response ────────────────────────────────────────
@@ -150,6 +152,13 @@ interface ApiService {
     suspend fun updateMe(
         @Header("Authorization") bearer: String,
         @Body body: UpdateProfileRequest
+    ): UserResponse
+
+    @Multipart
+    @POST("api/users/me/photo")
+    suspend fun uploadPhoto(
+        @Header("Authorization") bearer: String,
+        @Part image: MultipartBody.Part
     ): UserResponse
 
     @POST("api/users/me/fcm-token")
