@@ -3,6 +3,9 @@ const router = express.Router();
 const auth = require("../../middlewares/authmiddleware");
 const controller = require("./ridecontroller");
 
+// ── Route Options (must be before /:id routes) ──────────────────
+router.post("/route-options", auth, controller.getRouteOptions);
+
 // ── Rides ────────────────────────────────────────────────────────
 router.post("/", auth, controller.createRide);
 router.get("/nearby", auth, controller.getNearbyRides);
