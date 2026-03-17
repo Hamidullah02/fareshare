@@ -125,22 +125,22 @@ fun NearbyRidesScreen(
             }
         }
 
-        // ── Top floating search bar ─────────────────────────────
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Surface1.copy(alpha = 0.92f))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Search, null, tint = TextSecond, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Where are you going?", color = TextSecond, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Icon(Icons.Default.Tune, null, tint = Teal400, modifier = Modifier.size(20.dp))
-        }
+//        // ── Top floating search bar ─────────────────────────────
+//        Row(
+//            modifier = Modifier
+//                .fillMaxWidth()
+//                .statusBarsPadding()
+//                .padding(horizontal = 16.dp, vertical = 12.dp)
+//                .clip(RoundedCornerShape(14.dp))
+//                .background(Surface1.copy(alpha = 0.92f))
+//                .padding(horizontal = 16.dp, vertical = 12.dp),
+//            verticalAlignment = Alignment.CenterVertically
+//        ) {
+//            Icon(Icons.Default.Search, null, tint = TextSecond, modifier = Modifier.size(20.dp))
+//            Spacer(Modifier.width(10.dp))
+//            Text("Where are you going?", color = TextSecond, fontSize = 15.sp, modifier = Modifier.weight(1f))
+//            Icon(Icons.Default.Tune, null, tint = Teal400, modifier = Modifier.size(20.dp))
+//        }
 
         // ── FAB — create ride ──────────────────────────────────
         FloatingActionButton(

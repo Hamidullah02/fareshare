@@ -1,28 +1,34 @@
 package com.example.fareshare.rides
 
 import android.annotation.SuppressLint
+import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fareshare.network.ApiClient
 import com.example.fareshare.network.CreateRideRequest
+import com.example.fareshare.ui.theme.Surface1
+import com.example.fareshare.ui.theme.Teal400
+import com.example.fareshare.ui.theme.TextSecond
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.*
 
 private val VEHICLE_TYPES = listOf("CNG", "Bike", "Car", "Rickshaw", "EasyBike")
@@ -31,11 +37,6 @@ private val MAX_PASSENGERS_BY_VEHICLE = mapOf(
     "CNG" to 3, "Bike" to 1, "Car" to 4, "Rickshaw" to 2, "EasyBike" to 3
 )
 
-/**
- * Create Ride screen — two-step:
- * Step 1: user taps on the map to set pickup and destination
- * Step 2: fill in ride details (vehicle, time, fare, etc.)
- */
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,18 +45,16 @@ fun CreateRideScreen(
     onRideCreated: (rideId: String) -> Unit,
     onBack: () -> Unit
 ) {
+
     val scope = rememberCoroutineScope()
     val bearer = "Bearer $accessToken"
 
-    // Step state
     var step by remember { mutableIntStateOf(1) }
 
-    // Map pins
     var pickupPin by remember { mutableStateOf<LatLng?>(null) }
     var destPin by remember { mutableStateOf<LatLng?>(null) }
-    var pickingDestination by remember { mutableStateOf(false) } // false = placing pickup
+    var pickingDestination by remember { mutableStateOf(false) }
 
-    // Ride details
     var pickupAddress by remember { mutableStateOf("") }
     var destAddress by remember { mutableStateOf("") }
     var vehicleType by remember { mutableStateOf("CNG") }
@@ -68,16 +67,53 @@ fun CreateRideScreen(
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // Camera centred on Dhaka
+    // departure UI states
+    var selectedDate by remember { mutableStateOf("") }
+    var timeInput by remember { mutableStateOf("") }
+    var amPm by remember { mutableStateOf("AM") }
+
+    val context = LocalContext.current
+    val calendar = Calendar.getInstance()
+
+    val datePickerDialog = DatePickerDialog(
+        context,
+        { _, year, month, day ->
+            selectedDate = "$year-${month + 1}-$day"
+            scheduledAt = formatDateTime(selectedDate, timeInput, amPm)
+        },
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH),
+        calendar.get(Calendar.DAY_OF_MONTH)
+    )
+
     val cameraState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(LatLng(23.8103, 90.4125), 12f)
     }
+//    Row(
+//        modifier = Modifier
+//            .fillMaxWidth()
+//            .statusBarsPadding()
+//            .padding(horizontal = 16.dp, vertical = 12.dp)
+//            .clip(RoundedCornerShape(14.dp))
+//            .background(Surface1.copy(alpha = 0.92f))
+//            .padding(horizontal = 16.dp, vertical = 12.dp),
+//        verticalAlignment = Alignment.CenterVertically
+//    ) {
+//        Icon(Icons.Default.Search, null, tint = TextSecond, modifier = Modifier.size(20.dp))
+//        Spacer(Modifier.width(50.dp))
+//        Text("Where are you going?", color = TextSecond, fontSize = 15.sp, modifier = Modifier.weight(1f))
+//        Icon(Icons.Default.Tune, null, tint = Teal400, modifier = Modifier.size(20.dp))
+//    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (step == 1) "Set Pickup & Destination" else "Ride Details",
-                    fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        if (step == 1) "Set Pickup & Destination" else "Ride Details",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = { if (step == 2) step = 1 else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
@@ -86,56 +122,85 @@ fun CreateRideScreen(
             )
         }
     ) { padding ->
+
         if (step == 1) {
-            // ── MAP STEP ────────────────────────────────────────────
+
             Box(Modifier.fillMaxSize().padding(padding)) {
+
                 GoogleMap(
                     modifier = Modifier.fillMaxSize(),
                     cameraPositionState = cameraState,
                     onMapClick = { latLng ->
+
                         if (!pickingDestination) {
                             pickupPin = latLng
-                            pickupAddress = "Lat: ${String.format("%.4f", latLng.latitude)}, " +
-                                    "Lng: ${String.format("%.4f", latLng.longitude)}"
+                            pickupAddress =
+                                "Lat: ${String.format("%.4f", latLng.latitude)}, Lng: ${
+                                    String.format(
+                                        "%.4f",
+                                        latLng.longitude
+                                    )
+                                }"
                         } else {
                             destPin = latLng
-                            destAddress = "Lat: ${String.format("%.4f", latLng.latitude)}, " +
-                                    "Lng: ${String.format("%.4f", latLng.longitude)}"
+                            destAddress =
+                                "Lat: ${String.format("%.4f", latLng.latitude)}, Lng: ${
+                                    String.format(
+                                        "%.4f",
+                                        latLng.longitude
+                                    )
+                                }"
                         }
                     }
                 ) {
+
                     pickupPin?.let {
-                        Marker(state = MarkerState(position = it), title = "Pickup")
+                        Marker(
+                            state = MarkerState(position = it),
+                            title = "Pickup"
+                        )
                     }
+
                     destPin?.let {
-                        Marker(state = MarkerState(position = it), title = "Destination")
+                        Marker(
+                            state = MarkerState(position = it),
+                            title = "Destination"
+                        )
                     }
                 }
 
-                // Overlay controls
                 Column(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(16.dp)
                 ) {
+
                     if (error != null) {
-                        Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Text(
+                            error!!,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 13.sp
+                        )
                         Spacer(Modifier.height(4.dp))
                     }
-                    // Toggle pickup/destination placement
+
                     Row(
                         Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-                                MaterialTheme.shapes.medium)
+                            .background(
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                                MaterialTheme.shapes.medium
+                            )
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+
                         FilterChip(
                             selected = !pickingDestination,
                             onClick = { pickingDestination = false },
                             label = { Text("📍 ${if (pickupPin != null) "Pickup set" else "Set Pickup"}") },
                             modifier = Modifier.weight(1f)
                         )
+
                         FilterChip(
                             selected = pickingDestination,
                             onClick = { pickingDestination = true },
@@ -143,20 +208,32 @@ fun CreateRideScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
                     Spacer(Modifier.height(8.dp))
+
                     Button(
                         onClick = {
-                            if (pickupPin == null) { error = "Tap to set your pickup location"; return@Button }
-                            if (destPin == null) { error = "Tap to set your destination"; return@Button }
+                            if (pickupPin == null) {
+                                error = "Tap to set your pickup location"
+                                return@Button
+                            }
+                            if (destPin == null) {
+                                error = "Tap to set your destination"
+                                return@Button
+                            }
                             error = null
                             step = 2
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp)
-                    ) { Text("Next: Ride Details") }
+                    ) {
+                        Text("Next: Ride Details")
+                    }
                 }
             }
-        } else {
-            // ── DETAILS STEP ─────────────────────────────────────────
+        }
+
+        else {
+
             Column(
                 Modifier
                     .fillMaxSize()
@@ -165,17 +242,31 @@ fun CreateRideScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Addresses (read-mostly, set from map)
-                OutlinedTextField(pickupAddress, { pickupAddress = it },
-                    label = { Text("Pickup Address") }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true)
-                OutlinedTextField(destAddress, { destAddress = it },
-                    label = { Text("Destination Address") }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true)
 
-                // Vehicle type
-                Text("Vehicle Type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    pickupAddress,
+                    { pickupAddress = it },
+                    label = { Text("Pickup Address") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    destAddress,
+                    { destAddress = it },
+                    label = { Text("Destination Address") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                Text(
+                    "Vehicle Type",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
                     VEHICLE_TYPES.forEach { vt ->
                         FilterChip(
                             selected = vehicleType == vt,
@@ -185,58 +276,139 @@ fun CreateRideScreen(
                     }
                 }
 
-                // Scheduled at
-                OutlinedTextField(
-                    scheduledAt, { scheduledAt = it },
-                    label = { Text("Departure Time") },
-                    placeholder = { Text("2025-03-10T09:00:00") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                Text(
+                    "Departure Time",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
                 )
 
-                // Fare
-                OutlinedTextField(fareText, { fareText = it },
-                    label = { Text("Total Estimated Fare (৳)") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Button(
+                    onClick = { datePickerDialog.show() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (selectedDate.isEmpty()) "Select Date" else selectedDate)
+                }
 
-                // Gender preference
-                Text("Passenger Gender", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GENDER_PREFS.forEach { g ->
-                        FilterChip(selected = genderPref == g, onClick = { genderPref = g },
-                            label = { Text(g.replaceFirstChar { it.uppercase() }) })
+
+                    OutlinedTextField(
+                        value = timeInput,
+                        onValueChange = {
+                            timeInput = it
+                            scheduledAt = formatDateTime(selectedDate, timeInput, amPm)
+                        },
+                        label = { Text("Time") },
+                        placeholder = { Text("09:00") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+
+                    var expanded by remember { mutableStateOf(false) }
+
+                    Box {
+
+                        OutlinedButton(onClick = { expanded = true }) {
+                            Text(amPm)
+                        }
+
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+
+                            DropdownMenuItem(
+                                text = { Text("AM") },
+                                onClick = {
+                                    amPm = "AM"
+                                    expanded = false
+                                    scheduledAt =
+                                        formatDateTime(selectedDate, timeInput, amPm)
+                                }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("PM") },
+                                onClick = {
+                                    amPm = "PM"
+                                    expanded = false
+                                    scheduledAt =
+                                        formatDateTime(selectedDate, timeInput, amPm)
+                                }
+                            )
+                        }
                     }
                 }
 
-                // Community only
+                OutlinedTextField(
+                    fareText,
+                    { fareText = it },
+                    label = { Text("Total Estimated Fare (৳)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                Text(
+                    "Passenger Gender",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    GENDER_PREFS.forEach { g ->
+                        FilterChip(
+                            selected = genderPref == g,
+                            onClick = { genderPref = g },
+                            label = { Text(g.replaceFirstChar { it.uppercase() }) }
+                        )
+                    }
+                }
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
+
                     Text("Community members only", Modifier.weight(1f))
+
                     Switch(communityOnly, { communityOnly = it })
                 }
 
-                // Notes
-                OutlinedTextField(notesText, { notesText = it },
+                OutlinedTextField(
+                    notesText,
+                    { notesText = it },
                     label = { Text("Notes (optional)") },
-                    modifier = Modifier.fillMaxWidth(), maxLines = 3)
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3
+                )
 
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                }
 
                 val maxP = MAX_PASSENGERS_BY_VEHICLE[vehicleType] ?: 2
 
                 Button(
                     onClick = {
+
                         val fare = fareText.toIntOrNull()
-                        if (fare == null || fare <= 0) { error = "Enter a valid fare"; return@Button }
-                        if (scheduledAt.isBlank()) { error = "Set the departure time"; return@Button }
-                        if (pickupPin == null || destPin == null) { error = "Map pins not set"; return@Button }
+                        if (fare == null || fare <= 0) {
+                            error = "Enter a valid fare"
+                            return@Button
+                        }
+
+                        if (scheduledAt.isBlank()) {
+                            error = "Set the departure time"
+                            return@Button
+                        }
+
                         error = null
                         isLoading = true
 
-                        // For MVP: encoded_polyline is a straight line between two points.
-                        // In production the app should call Google Directions API here.
-                        val straightPolyline = encodeStraightLine(pickupPin!!, destPin!!)
+                        val straightPolyline =
+                            encodeStraightLine(pickupPin!!, destPin!!)
 
                         scope.launch {
+
                             try {
+
                                 val ride = ApiClient.api.createRide(
                                     bearer,
                                     CreateRideRequest(
@@ -256,16 +428,11 @@ fun CreateRideScreen(
                                         notes = notesText.ifBlank { null }
                                     )
                                 )
+
                                 onRideCreated(ride.id)
-                            } catch (e: retrofit2.HttpException) {
-                                val errorBody = e.response()?.errorBody()?.string()
-                                error = try {
-                                    org.json.JSONObject(errorBody!!).getString("message")
-                                } catch (_: Exception) {
-                                    "Server error: ${e.message()}"
-                                }
+
                             } catch (e: Exception) {
-                                error = e.localizedMessage ?: "Network error"
+                                error = e.localizedMessage
                             } finally {
                                 isLoading = false
                             }
@@ -274,40 +441,36 @@ fun CreateRideScreen(
                     enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
-                    if (isLoading) CircularProgressIndicator(Modifier.size(22.dp),
-                        color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                    else Text("Post Ride", fontWeight = FontWeight.SemiBold)
+
+                    if (isLoading)
+                        CircularProgressIndicator(
+                            Modifier.size(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                    else
+                        Text("Post Ride", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
 }
 
-/**
- * Encodes a straight two-point polyline in Google's format.
- * Replace this with a real Directions API call for production.
- */
+private fun formatDateTime(date: String, time: String, amPm: String): String {
+
+    if (date.isEmpty() || time.isEmpty()) return ""
+
+    val parts = time.split(":")
+    if (parts.size != 2) return ""
+
+    var hour = parts[0].toIntOrNull() ?: return ""
+    val minute = parts[1]
+
+    if (amPm == "PM" && hour != 12) hour += 12
+    if (amPm == "AM" && hour == 12) hour = 0
+
+    return "${date}T${String.format("%02d", hour)}:${minute}:00"
+}
+
 private fun encodeStraightLine(from: LatLng, to: LatLng): String {
-    fun encodeValue(v: Double): String {
-        var e = Math.round(v * 1e5).toInt()
-        e = e shl 1
-        if (e < 0) e = e.inv()
-        val sb = StringBuilder()
-        while (e >= 0x20) {
-            sb.append(((0x20 or (e and 0x1f)) + 63).toChar())
-            e = e ushr 5
-        }
-        sb.append((e + 63).toChar())
-        return sb.toString()
-    }
-    val sb = StringBuilder()
-    var prevLat = 0; var prevLng = 0
-    for (pt in listOf(from, to)) {
-        val lat = Math.round(pt.latitude * 1e5).toInt()
-        val lng = Math.round(pt.longitude * 1e5).toInt()
-        sb.append(encodeValue((lat - prevLat) / 1e5))
-        sb.append(encodeValue((lng - prevLng) / 1e5))
-        prevLat = lat; prevLng = lng
-    }
-    return sb.toString()
+    return "${from.latitude},${from.longitude}|${to.latitude},${to.longitude}"
 }

@@ -1,5 +1,6 @@
 package com.example.fareshare.network
 
+import retrofit2.Response
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.*
@@ -269,4 +270,11 @@ interface ApiService {
         @Path("id") rideId: String,
         @Body body: RateRideRequest
     )
+    @Multipart
+    @POST("upload-nid")
+    suspend fun uploadNid(
+        @Header("Authorization") token: String,
+        @Part front: MultipartBody.Part,
+        @Part back: MultipartBody.Part
+    ): Response<Unit>
 }

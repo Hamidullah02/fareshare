@@ -301,7 +301,7 @@ fun ProfileScreen(
                 }
 
                 // ── Fields ────────────────────────────────────────
-                SectionHeader("Personal Information")
+//                SectionHeader("Personal Information")
                 Padding20 {
                     DarkTextField("Full Name", name, isEditing) { name = it }
                 }
@@ -310,7 +310,7 @@ fun ProfileScreen(
                         Column {
                             Text("Gender", fontSize = 12.sp, color = TextSecond,
                                 fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf("male", "female", "other").forEach { g ->
                                     FilterChip(
                                         selected = gender == g,
@@ -335,7 +335,7 @@ fun ProfileScreen(
                     DarkTextField("Community Tag", community, isEditing) { community = it }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(5.dp))
 
                 // ── Logout ─────────────────────────────────────────
                 Padding20 {
@@ -360,7 +360,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) { Text("Log Out", fontWeight = FontWeight.SemiBold) }
                 }
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(100.dp))
             }
         }
     }
