@@ -1,3 +1,6 @@
+# ── Android App 
+# Ignore all new/untracked files from the Android app directory.
+# Files already in the remote stay there; new changes won't be staged.
 app/
 
 # ── Backend secrets 
@@ -12,7 +15,3 @@ backend-server/node_modules/
 .DS_Store
 Thumbs.db
 
-.idea/
-*.iml
-build/
-.gradle/
