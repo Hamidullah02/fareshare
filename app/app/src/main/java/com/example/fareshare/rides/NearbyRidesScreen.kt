@@ -41,10 +41,7 @@ import kotlinx.coroutines.tasks.await
 
 private val FILTER_VEHICLES = listOf("All", "CNG", "Car", "Bike", "Rickshaw", "EasyBike")
 
-/**
- * Premium map-centric home screen.
- * Full-screen dark map → floating top bar → bottom sheet ride list.
- */
+
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,15 +92,18 @@ fun NearbyRidesScreen(
         }
 
         try {
-            rides = ApiClient.api.getNearbyRides(bearer, userLatLng.latitude, userLatLng.longitude, 2000)
-        } catch (_: Exception) {}
+            rides = ApiClient.api.getNearbyRides(bearer, userLatLng.latitude, userLatLng.longitude, 50000)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            android.util.Log.e("NearbyRides", "Error fetching nearby rides: ${e.message}")
+        }
         finally { isLoading = false }
     }
 
     val displayed = if (filter == "All") rides else rides.filter { it.vehicle_type == filter }
 
     Box(Modifier.fillMaxSize()) {
-        // ── Full-screen dark map ────────────────────────────────
+        // ── Full-screen dark map 
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraState,
@@ -116,33 +116,44 @@ fun NearbyRidesScreen(
                 myLocationButtonEnabled = false
             )
         ) {
-            // Drop a pin for each nearby ride's pickup
+            // Drop a pin and draw polyline for each nearby ride
             displayed.forEach { ride ->
                 Marker(
                     state = MarkerState(LatLng(ride.pickup_lat, ride.pickup_lng)),
                     title = "${ride.vehicle_type} • ৳${ride.fare_per_person ?: ride.estimated_fare}"
                 )
+
+                // Draw route polyline
+                val route = remember(ride.encoded_polyline) {
+                    ride.encoded_polyline?.let { decodePolyline(it) } ?: emptyList()
+                }
+                if (route.isNotEmpty()) {
+                    Polyline(
+                        points = route,
+                        color = Teal400.copy(alpha = 0.5f),
+                        width = 6f
+                    )
+                }
             }
         }
 
-        // ── Top floating search bar ─────────────────────────────
-        // Row(
-        //     modifier = Modifier
-        //         .fillMaxWidth()
-        //         .statusBarsPadding()
-        //         .padding(horizontal = 16.dp, vertical = 12.dp)
-        //         .clip(RoundedCornerShape(14.dp))
-        //         .background(Surface1.copy(alpha = 0.92f))
-        //         .padding(horizontal = 16.dp, vertical = 12.dp),
-        //     verticalAlignment = Alignment.CenterVertically
-        // ) {
-        //     Icon(Icons.Default.Search, null, tint = TextSecond, modifier = Modifier.size(20.dp))
-        //     Spacer(Modifier.width(10.dp))
-        //     Text("Where are you going?", color = TextSecond, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        //     Icon(Icons.Default.Tune, null, tint = Teal400, modifier = Modifier.size(20.dp))
-        // }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Surface2)
+                .clickable { /* Future: Open search */ }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Search, null, tint = Teal400, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Where to?", color = White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.Tune, null, tint = TextSecond, modifier = Modifier.size(20.dp))
+        }
 
-        // ── FAB — create ride ──────────────────────────────────
         FloatingActionButton(
             onClick = onCreateRide,
             shape = CircleShape,
@@ -178,15 +189,16 @@ private fun BoxScope.BottomSheet(
         modifier = Modifier
             .fillMaxWidth()
             .align(Alignment.BottomCenter)
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Surface1)
-            .heightIn(min = 120.dp, max = 420.dp)
+            .heightIn(min = 120.dp, max = 450.dp)
+            .animateContentSize()
     ) {
         // Drag handle
         Box(
             Modifier
-                .padding(top = 10.dp)
-                .size(width = 40.dp, height = 4.dp)
+                .padding(top = 12.dp)
+                .size(width = 48.dp, height = 5.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Surface3)
                 .align(Alignment.CenterHorizontally)
@@ -247,29 +259,32 @@ private fun BoxScope.BottomSheet(
 
 @Composable
 fun PremiumRideCard(ride: RideResponse, onClick: () -> Unit) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Surface2)
-            .clickable { onClick() }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = Surface2),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        // Vehicle icon circle
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(TealDim),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(vehicleEmoji(ride.vehicle_type), fontSize = 22.sp)
-        }
+            // Vehicle icon circle
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(TealDim.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(vehicleEmoji(ride.vehicle_type), fontSize = 24.sp)
+            }
 
-        Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(16.dp))
 
-        Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f)) {
             Text(
                 "${ride.pickup_address.take(22)}…",
                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = White
@@ -294,17 +309,19 @@ fun PremiumRideCard(ride: RideResponse, onClick: () -> Unit) {
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 "৳${ride.fare_per_person ?: ride.estimated_fare}",
-                fontSize = 18.sp, fontWeight = FontWeight.Black, color = Gold
+                fontSize = 20.sp, fontWeight = FontWeight.Black, color = Gold
             )
-            Text("/person", fontSize = 10.sp, color = TextMuted)
-            Spacer(Modifier.height(4.dp))
+            Text("/person", fontSize = 11.sp, color = TextMuted)
+            Spacer(Modifier.height(6.dp))
             Text(
                 ride.scheduled_at.take(10),
-                fontSize = 10.sp, color = TextSecond
+                fontSize = 11.sp, color = TextSecond
             )
         }
     }
 }
+}
+
 
 @Composable
 private fun MiniTag(text: String, bg: Color, fg: Color) {
@@ -314,6 +331,8 @@ private fun MiniTag(text: String, bg: Color, fg: Color) {
     }
 }
 
+
+
 private fun vehicleEmoji(type: String) = when (type) {
     "CNG"       -> "🛺"
     "Bike"      -> "🏍️"
@@ -322,3 +341,6 @@ private fun vehicleEmoji(type: String) = when (type) {
     "EasyBike"  -> "⚡"
     else        -> "🚗"
 }
+
+
+

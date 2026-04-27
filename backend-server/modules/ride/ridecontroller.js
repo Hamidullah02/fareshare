@@ -104,3 +104,10 @@ exports.rateRide = async (req, res, next) => {
         res.json(result);
     } catch (err) { next(err); }
 };
+
+
+
+
+
+
+

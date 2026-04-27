@@ -15,6 +15,10 @@ import androidx.compose.ui.unit.sp
 import com.example.fareshare.network.ApiClient
 import com.example.fareshare.network.JoinRideRequest
 import com.example.fareshare.network.RideResponse
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
 
 /**
@@ -40,6 +44,7 @@ fun RideDetailScreen(
     var actionLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var successMsg by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     fun reload() {
         scope.launch {
@@ -84,6 +89,45 @@ fun RideDetailScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+
+                    // ── Map View ────────────────────────────────────
+                    item {
+                        val route = remember(r.encoded_polyline) {
+                            r.encoded_polyline?.let { decodePolyline(it) } ?: emptyList()
+                        }
+                        val center = remember(route) {
+                            if (route.isNotEmpty()) route[route.size / 2] else LatLng(r.pickup_lat, r.pickup_lng)
+                        }
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth().height(200.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            GoogleMap(
+                                modifier = Modifier.fillMaxSize(),
+                                cameraPositionState = rememberCameraPositionState {
+                                    position = CameraPosition.fromLatLngZoom(center, 12f)
+                                },
+                                uiSettings = MapUiSettings(
+                                    zoomControlsEnabled = false,
+                                    scrollGesturesEnabled = false,
+                                    zoomGesturesEnabled = false,
+                                    tiltGesturesEnabled = false,
+                                    rotationGesturesEnabled = false
+                                )
+                            ) {
+                                Marker(state = MarkerState(LatLng(r.pickup_lat, r.pickup_lng)), title = "Pickup")
+                                Marker(state = MarkerState(LatLng(r.destination_lat, r.destination_lng)), title = "Destination")
+                                if (route.isNotEmpty()) {
+                                    Polyline(
+                                        points = route,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        width = 8f
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     // ── Route Info ──────────────────────────────────
                     item {
@@ -249,6 +293,24 @@ fun RideDetailScreen(
                                     "Your request was rejected.",
                                     color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                             }
+                        }
+                    }
+
+                    // ── SOS / Emergency Trigger ───────────────────────
+                    if (r.status in listOf("OPEN", "LOCKED") && (isCreator || myPassenger?.status == "approved")) {
+                        item {
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { 
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL).apply {
+                                        data = android.net.Uri.parse("tel:999")
+                                    }
+                                    context.startActivity(intent)
+                                    successMsg = "SOS Alert triggered! Dialing emergency services..."
+                                },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) { Text("🚨 SOS / Emergency Alert", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onError) }
                         }
                     }
 

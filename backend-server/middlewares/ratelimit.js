@@ -2,7 +2,6 @@ const requests = new Map();
 
 /**
  * Simple in-memory rate limiter: max 10 requests per minute per IP.
- * Suitable for MVP — replace with redis-based solution for production.
  */
 module.exports = function rateLimit(req, res, next) {
     const ip = req.ip || req.connection.remoteAddress || "unknown";

@@ -136,7 +136,7 @@ exports.getNearbyRides = async (userId, query) => {
            AND r.scheduled_at > NOW()
            AND r.creator_id != $1
            AND ST_DWithin(
-               r.route_geometry,
+               ST_MakePoint(r.pickup_lng, r.pickup_lat)::geography,
                ST_MakePoint($3, $2)::geography,
                $4
            )
@@ -262,8 +262,6 @@ exports.lockRide = async (creatorId, rideId) => {
         `SELECT COUNT(*) FROM ride_passengers WHERE ride_id = $1 AND status = 'approved'`,
         [rideId]
     );
-    if (parseInt(approved.rows[0].count) === 0)
-        throw httpErr("Need at least 1 approved passenger to start the ride", 400);
 
     // Reject all remaining pending requests
     await pool.query(
@@ -315,7 +313,9 @@ exports.joinRide = async (userId, rideId, body) => {
 
     if (ride.rows[0].gender_preference !== "any") {
         const user = await pool.query(`SELECT gender FROM users WHERE id = $1`, [userId]);
-        if (user.rows[0]?.gender !== ride.rows[0].gender_preference)
+        const userGender = user.rows[0]?.gender;
+        // Only block if the user has explicitly set a gender AND it doesn't match
+        if (userGender && userGender !== ride.rows[0].gender_preference)
             throw httpErr(`This ride is ${ride.rows[0].gender_preference}-only`, 403);
     }
 
