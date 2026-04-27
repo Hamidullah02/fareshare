@@ -228,7 +228,7 @@ fun RideDetailScreen(
                                     onClick = {}, modifier = Modifier.fillMaxWidth(), enabled = false
                                 ) { Text("Request Pending…") }
 
-                                myPassenger?.status == "approved" && r.status in listOf("OPEN", "ACTIVE") ->
+                                myPassenger?.status == "approved" && r.status in listOf("OPEN", "LOCKED") ->
                                     OutlinedButton(
                                         onClick = {
                                             actionLoading = true; error = null
@@ -248,13 +248,17 @@ fun RideDetailScreen(
                                 myPassenger?.status == "rejected" -> Text(
                                     "Your request was rejected.",
                                     color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-
-                                r.status == "COMPLETED" && (isCreator || myPassenger?.status == "approved") ->
-                                    Button(onClick = { onRideCompleted(rideId) },
-                                        modifier = Modifier.fillMaxWidth()) {
-                                        Text("Rate Co-Riders")
-                                    }
                             }
+                        }
+                    }
+
+                    // ── Rate Co-Riders (creator + approved passengers) ──
+                    if (r.status == "COMPLETED" && (isCreator || myPassenger?.status == "approved")) {
+                        item {
+                            Button(
+                                onClick = { onRideCompleted(rideId) },
+                                modifier = Modifier.fillMaxWidth().height(52.dp)
+                            ) { Text("⭐ Rate Co-Riders", fontWeight = FontWeight.SemiBold) }
                         }
                     }
 

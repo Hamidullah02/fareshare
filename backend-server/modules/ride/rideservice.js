@@ -1,15 +1,30 @@
 const pool = require("../../config/db");
-const polyline = require("@mapbox/polyline");
-const { getRouteOptions } = require("../../utils/routeOptions");
 
 // ── Helpers ──────────────────────────────────────────────────────
 
-/** Decode Google encoded polyline into PostGIS LINESTRING SQL literal */
+/** Encode a two-point straight-line polyline (Google format) from two coordinates */
 function toLineString(encoded) {
-    const coords = polyline.decode(encoded); // [[lat,lng], ...]
-    if (coords.length < 2) throw Object.assign(new Error("Polyline must have at least 2 points"), { status: 400 });
+    // Decode Google encoded polyline into PostGIS LINESTRING SQL literal
+    const coords = decodePolyline(encoded); // [[lat,lng], ...]
+    if (coords.length < 2) throw httpErr("Polyline must have at least 2 points", 400);
     const points = coords.map(([lat, lng]) => `${lng} ${lat}`).join(", ");
     return `LINESTRING(${points})`;
+}
+
+/** Minimal Google polyline decoder (avoids external dependency) */
+function decodePolyline(encoded) {
+    const coords = [];
+    let index = 0, lat = 0, lng = 0;
+    while (index < encoded.length) {
+        let b, shift = 0, result = 0;
+        do { b = encoded.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+        lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+        shift = 0; result = 0;
+        do { b = encoded.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+        lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+        coords.push([lat / 1e5, lng / 1e5]);
+    }
+    return coords;
 }
 
 /** Recalculate fare_per_person and update ride. Called after any passenger change. */
@@ -48,7 +63,6 @@ exports.createRide = async (creatorId, data) => {
         estimated_fare, notes
     } = data;
 
-    // 1. Validate required fields
     if (!pickup_lat || !pickup_lng || !destination_lat || !destination_lng)
         throw httpErr("Pickup and destination coordinates are required");
     if (!pickup_address || !destination_address)
@@ -60,9 +74,8 @@ exports.createRide = async (creatorId, data) => {
     if (!estimated_fare || estimated_fare <= 0)
         throw httpErr("estimated_fare must be a positive number");
     if (!encoded_polyline)
-        throw httpErr("encoded_polyline is required (get from Google Directions API)");
+        throw httpErr("encoded_polyline is required");
 
-    // 2. Check profile is complete
     const userRow = await pool.query(
         `SELECT profile_complete, suspended_at FROM users WHERE id = $1`, [creatorId]
     );
@@ -71,10 +84,8 @@ exports.createRide = async (creatorId, data) => {
     if (userRow.rows[0].suspended_at)
         throw httpErr("Your account is suspended", 403);
 
-    // 3. Decode polyline → PostGIS geometry
     const lineString = toLineString(encoded_polyline);
 
-    // 4. Insert
     const result = await pool.query(
         `INSERT INTO rides (
             creator_id, pickup_lat, pickup_lng, destination_lat, destination_lng,
@@ -107,10 +118,6 @@ exports.createRide = async (creatorId, data) => {
 
 // ── Nearby Rides ──────────────────────────────────────────────────
 
-/**
- * Finds OPEN rides whose route passes within radius_m of the given point.
- * Uses PostGIS ST_DWithin on the stored LINESTRING geometry.
- */
 exports.getNearbyRides = async (userId, query) => {
     const { lat, lng, radius_m = 1000 } = query;
     if (!lat || !lng) throw httpErr("lat and lng query params are required");
@@ -228,6 +235,8 @@ exports.cancelRide = async (creatorId, rideId) => {
     return result.rows[0];
 };
 
+// ── Delete Ride ───────────────────────────────────────────────────
+
 exports.deleteRide = async (creatorId, rideId) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
@@ -297,7 +306,6 @@ exports.joinRide = async (userId, rideId, body) => {
     if (ride.rows[0].status !== "OPEN") throw httpErr("Ride is not open for joining", 400);
     if (ride.rows[0].creator_id === userId) throw httpErr("You cannot join your own ride", 400);
 
-    // Check passenger limit
     const approvedCount = await pool.query(
         `SELECT COUNT(*) FROM ride_passengers WHERE ride_id = $1 AND status = 'approved'`,
         [rideId]
@@ -305,14 +313,12 @@ exports.joinRide = async (userId, rideId, body) => {
     if (parseInt(approvedCount.rows[0].count) >= ride.rows[0].max_passengers)
         throw httpErr("Ride is full", 400);
 
-    // Gender filter
     if (ride.rows[0].gender_preference !== "any") {
         const user = await pool.query(`SELECT gender FROM users WHERE id = $1`, [userId]);
         if (user.rows[0]?.gender !== ride.rows[0].gender_preference)
             throw httpErr(`This ride is ${ride.rows[0].gender_preference}-only`, 403);
     }
 
-    // Community filter
     if (ride.rows[0].community_only) {
         const [creator, joiner] = await Promise.all([
             pool.query(`SELECT community_tag FROM users WHERE id = $1`, [ride.rows[0].creator_id]),
@@ -322,7 +328,6 @@ exports.joinRide = async (userId, rideId, body) => {
             throw httpErr("This ride is restricted to the creator's community", 403);
     }
 
-    // Route proximity check (if pickup coords provided)
     if (pickup_lat && pickup_lng && ride.rows[0].route_geometry) {
         const nearby = await pool.query(
             `SELECT ST_DWithin(
@@ -337,7 +342,6 @@ exports.joinRide = async (userId, rideId, body) => {
             throw httpErr("Your pickup location is not within 500m of this ride's route", 400);
     }
 
-    // Check not already requested
     const existing = await pool.query(
         `SELECT status FROM ride_passengers WHERE ride_id = $1 AND user_id = $2`,
         [rideId, userId]
@@ -402,7 +406,6 @@ exports.approveJoinRequest = async (creatorId, rideId, reqId) => {
     if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
     if (ride.rows[0].status !== "OPEN") throw httpErr("Ride is no longer open", 400);
 
-    // Check capacity again at approval time
     const approvedCount = await pool.query(
         `SELECT COUNT(*) FROM ride_passengers WHERE ride_id = $1 AND status = 'approved'`,
         [rideId]
@@ -420,16 +423,6 @@ exports.approveJoinRequest = async (creatorId, rideId, reqId) => {
     if (result.rowCount === 0) throw httpErr("Join request not found or already resolved", 404);
 
     await recalculateFare(rideId);
-
-    // If now full, auto-transition ride to ACTIVE
-    const newCount = parseInt(approvedCount.rows[0].count) + 1;
-    if (newCount >= ride.rows[0].max_passengers) {
-        await pool.query(
-            `UPDATE rides SET status = 'ACTIVE' WHERE id = $1 AND status = 'OPEN'`,
-            [rideId]
-        );
-    }
-
     return result.rows[0];
 };
 
@@ -509,31 +502,9 @@ exports.rateRide = async (raterId, rideId, body) => {
                 [rated_user_id]
             );
         } catch (_) {
-            throw httpErr("Failed to rate user", 500);
+            // Skip on conflict (duplicate rating)
         }
     }
 
     return { rated: results.length };
 };
-
-
-/**
- * Fetch 1-3 route options from Google Routes API.
- * Returns parsed routes with polyline, duration, distance, and fare estimate.
- */
-exports.computeRouteOptions = async (data) => {
-    const { origin_lat, origin_lng, destination_lat, destination_lng,
-        avoid_tolls, avoid_highways } = data;
-
-    if (!origin_lat || !origin_lng || !destination_lat || !destination_lng)
-        throw httpErr("origin_lat, origin_lng, destination_lat, destination_lng are required");
-
-    const routes = await getRouteOptions(
-        { lat: parseFloat(origin_lat), lng: parseFloat(origin_lng) },
-        { lat: parseFloat(destination_lat), lng: parseFloat(destination_lng) },
-        { avoidTolls: !!avoid_tolls, avoidHighways: !!avoid_highways }
-    );
-
-    return routes;
-};
-

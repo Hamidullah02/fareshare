@@ -1,12 +1,15 @@
 package com.example.fareshare.rides
 
 import android.annotation.SuppressLint
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +25,6 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.*
 
 private val VEHICLE_TYPES = listOf("CNG", "Bike", "Car", "Rickshaw", "EasyBike")
@@ -185,13 +187,44 @@ fun CreateRideScreen(
                     }
                 }
 
-                // Scheduled at
-                OutlinedTextField(
-                    scheduledAt, { scheduledAt = it },
-                    label = { Text("Departure Time") },
-                    placeholder = { Text("2025-03-10T09:00:00") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true
-                )
+                // Scheduled departure — date + time picker
+                val context = LocalContext.current
+                OutlinedButton(
+                    onClick = {
+                        val cal = Calendar.getInstance()
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute ->
+                                        val picked = Calendar.getInstance()
+                                        picked.set(year, month, day, hour, minute, 0)
+                                        scheduledAt = String.format(
+                                            "%04d-%02d-%02dT%02d:%02d:00",
+                                            year, month + 1, day, hour, minute
+                                        )
+                                    },
+                                    cal.get(Calendar.HOUR_OF_DAY),
+                                    cal.get(Calendar.MINUTE),
+                                    true
+                                ).show()
+                            },
+                            cal.get(Calendar.YEAR),
+                            cal.get(Calendar.MONTH),
+                            cal.get(Calendar.DAY_OF_MONTH)
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.DateRange, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (scheduledAt.isBlank()) "Set Departure Date & Time"
+                        else scheduledAt.replace("T", "  ").take(16),
+                        fontSize = 14.sp
+                    )
+                }
 
                 // Fare
                 OutlinedTextField(fareText, { fareText = it },

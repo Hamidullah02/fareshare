@@ -3,9 +3,6 @@ const router = express.Router();
 const auth = require("../../middlewares/authmiddleware");
 const controller = require("./ridecontroller");
 
-// ── Route Options (must be before /:id routes) ──────────────────
-router.post("/route-options", auth, controller.getRouteOptions);
-
 // ── Rides ────────────────────────────────────────────────────────
 router.post("/", auth, controller.createRide);
 router.get("/nearby", auth, controller.getNearbyRides);
@@ -17,7 +14,7 @@ router.patch("/:id/lock", auth, controller.lockRide);
 router.patch("/:id/complete", auth, controller.completeRide);
 router.delete("/:id/delete", auth, controller.deleteRide);
 
-// ── Join Requets ────────────────────────────────────────────────
+// ── Join Requests ────────────────────────────────────────────────
 router.post("/:id/join", auth, controller.joinRide);
 router.delete("/:id/leave", auth, controller.leaveRide);
 router.get("/:id/join", auth, controller.getJoinRequests);
@@ -28,4 +25,3 @@ router.post("/:id/join/:reqId/reject", auth, controller.rejectJoinRequest);
 router.post("/:id/rate", auth, controller.rateRide);
 
 module.exports = router;
-
