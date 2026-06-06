@@ -71,7 +71,7 @@ fun MyRidesScreen(
             }
             else -> LazyColumn(
                 Modifier.padding(padding),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(rides, key = { it.id }) { ride ->

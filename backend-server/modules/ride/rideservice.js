@@ -136,7 +136,7 @@ exports.getNearbyRides = async (userId, query) => {
            AND r.scheduled_at > NOW()
            AND r.creator_id != $1
            AND ST_DWithin(
-               r.route_geometry,
+               ST_MakePoint(r.pickup_lng, r.pickup_lat)::geography,
                ST_MakePoint($3, $2)::geography,
                $4
            )
@@ -262,8 +262,6 @@ exports.lockRide = async (creatorId, rideId) => {
         `SELECT COUNT(*) FROM ride_passengers WHERE ride_id = $1 AND status = 'approved'`,
         [rideId]
     );
-    if (parseInt(approved.rows[0].count) === 0)
-        throw httpErr("Need at least 1 approved passenger to start the ride", 400);
 
     // Reject all remaining pending requests
     await pool.query(

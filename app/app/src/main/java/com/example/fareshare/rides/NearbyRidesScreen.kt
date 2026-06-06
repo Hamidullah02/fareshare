@@ -7,8 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,8 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fareshare.network.ApiClient
@@ -41,10 +47,7 @@ import kotlinx.coroutines.tasks.await
 
 private val FILTER_VEHICLES = listOf("All", "CNG", "Car", "Bike", "Rickshaw", "EasyBike")
 
-/**
- * Premium map-centric home screen.
- * Full-screen dark map → floating top bar → bottom sheet ride list.
- */
+
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,15 +98,27 @@ fun NearbyRidesScreen(
         }
 
         try {
-            rides = ApiClient.api.getNearbyRides(bearer, userLatLng.latitude, userLatLng.longitude, 2000)
-        } catch (_: Exception) {}
+            rides = ApiClient.api.getNearbyRides(bearer, userLatLng.latitude, userLatLng.longitude, 50000)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            android.util.Log.e("NearbyRides", "Error fetching nearby rides: ${e.message}")
+        }
         finally { isLoading = false }
     }
 
     val displayed = if (filter == "All") rides else rides.filter { it.vehicle_type == filter }
 
+    val peekHeight   = 160.dp
+    var expanded     by remember { mutableStateOf(false) }
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val sheetHeight: Dp by animateDpAsState(
+        targetValue = if (expanded) screenHeight * 0.62f else peekHeight,
+        animationSpec = spring(dampingRatio = 0.8f),
+        label = "sheetHeight"
+    )
+
     Box(Modifier.fillMaxSize()) {
-        // ── Full-screen dark map ────────────────────────────────
+        // ── Full-screen dark map
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraState,
@@ -116,33 +131,44 @@ fun NearbyRidesScreen(
                 myLocationButtonEnabled = false
             )
         ) {
-            // Drop a pin for each nearby ride's pickup
+            // Drop a pin and draw polyline for each nearby ride
             displayed.forEach { ride ->
                 Marker(
                     state = MarkerState(LatLng(ride.pickup_lat, ride.pickup_lng)),
                     title = "${ride.vehicle_type} • ৳${ride.fare_per_person ?: ride.estimated_fare}"
                 )
+
+                // Draw route polyline
+                val route = remember(ride.encoded_polyline) {
+                    ride.encoded_polyline?.let { decodePolyline(it) } ?: emptyList()
+                }
+                if (route.isNotEmpty()) {
+                    Polyline(
+                        points = route,
+                        color = Teal400.copy(alpha = 0.5f),
+                        width = 6f
+                    )
+                }
             }
         }
 
-        // ── Top floating search bar ─────────────────────────────
-        // Row(
-        //     modifier = Modifier
-        //         .fillMaxWidth()
-        //         .statusBarsPadding()
-        //         .padding(horizontal = 16.dp, vertical = 12.dp)
-        //         .clip(RoundedCornerShape(14.dp))
-        //         .background(Surface1.copy(alpha = 0.92f))
-        //         .padding(horizontal = 16.dp, vertical = 12.dp),
-        //     verticalAlignment = Alignment.CenterVertically
-        // ) {
-        //     Icon(Icons.Default.Search, null, tint = TextSecond, modifier = Modifier.size(20.dp))
-        //     Spacer(Modifier.width(10.dp))
-        //     Text("Where are you going?", color = TextSecond, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        //     Icon(Icons.Default.Tune, null, tint = Teal400, modifier = Modifier.size(20.dp))
-        // }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Surface2)
+                .clickable { /* Future: Open search */ }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Search, null, tint = Teal400, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Where to?", color = White, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Icon(Icons.Default.Tune, null, tint = TextSecond, modifier = Modifier.size(20.dp))
+        }
 
-        // ── FAB — create ride ──────────────────────────────────
         FloatingActionButton(
             onClick = onCreateRide,
             shape = CircleShape,
@@ -150,16 +176,18 @@ fun NearbyRidesScreen(
             contentColor = Obsidian,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 320.dp)
+                .padding(end = 20.dp, bottom = sheetHeight + 16.dp)
         ) {
             Icon(Icons.Default.Add, "Create ride", modifier = Modifier.size(24.dp))
         }
 
-        // ── Bottom sheet — rides list ───────────────────────────
         BottomSheet(
             rides = displayed,
             isLoading = isLoading,
             filter = filter,
+            sheetHeight = sheetHeight,
+            expanded = expanded,
+            onToggle = { expanded = !expanded },
             onFilterChange = { filter = it },
             onRideTapped = onRideTapped
         )
@@ -171,6 +199,9 @@ private fun BoxScope.BottomSheet(
     rides: List<RideResponse>,
     isLoading: Boolean,
     filter: String,
+    sheetHeight: Dp,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onFilterChange: (String) -> Unit,
     onRideTapped: (String) -> Unit
 ) {
@@ -178,24 +209,41 @@ private fun BoxScope.BottomSheet(
         modifier = Modifier
             .fillMaxWidth()
             .align(Alignment.BottomCenter)
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Surface1)
-            .heightIn(min = 120.dp, max = 420.dp)
+            .height(sheetHeight)
     ) {
-        // Drag handle
+        // ── Drag handle — tap to toggle ─────────────────────
         Box(
             Modifier
-                .padding(top = 10.dp)
-                .size(width = 40.dp, height = 4.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Surface3)
-                .align(Alignment.CenterHorizontally)
-        )
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {},
+                        onVerticalDrag = { _, dragAmount ->
+                            // drag up → expand, drag down → collapse
+                            if (dragAmount < -12f && !expanded) onToggle()
+                            if (dragAmount > 12f && expanded) onToggle()
+                        }
+                    )
+                }
+                .clickable { onToggle() }
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier
+                    .size(width = 48.dp, height = 5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Surface3)
+            )
+        }
 
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Nearby Rides", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = White, modifier = Modifier.weight(1f))
@@ -226,10 +274,10 @@ private fun BoxScope.BottomSheet(
         }
 
         when {
-            isLoading -> Box(Modifier.fillMaxWidth().height(80.dp), Alignment.Center) {
+            isLoading -> Box(Modifier.fillMaxWidth().height(60.dp), Alignment.Center) {
                 CircularProgressIndicator(color = Teal400, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
             }
-            rides.isEmpty() -> Box(Modifier.fillMaxWidth().height(80.dp), Alignment.Center) {
+            rides.isEmpty() -> Box(Modifier.fillMaxWidth().height(60.dp), Alignment.Center) {
                 Text("No rides nearby right now", color = TextMuted, fontSize = 14.sp)
             }
             else -> LazyColumn(
@@ -239,7 +287,7 @@ private fun BoxScope.BottomSheet(
                 items(rides, key = { it.id }) { ride ->
                     PremiumRideCard(ride = ride, onClick = { onRideTapped(ride.id) })
                 }
-                item { Spacer(Modifier.height(12.dp)) }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -247,64 +295,69 @@ private fun BoxScope.BottomSheet(
 
 @Composable
 fun PremiumRideCard(ride: RideResponse, onClick: () -> Unit) {
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Surface2)
-            .clickable { onClick() }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = Surface2),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        // Vehicle icon circle
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(TealDim),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(vehicleEmoji(ride.vehicle_type), fontSize = 22.sp)
-        }
+            // Vehicle icon circle
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(TealDim.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(vehicleEmoji(ride.vehicle_type), fontSize = 24.sp)
+            }
 
-        Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(16.dp))
 
-        Column(Modifier.weight(1f)) {
-            Text(
-                "${ride.pickup_address.take(22)}…",
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = White
-            )
-            Text(
-                "→ ${ride.destination_address.take(22)}…",
-                fontSize = 12.sp, color = TextSecond,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MiniTag(ride.vehicle_type, Teal400.copy(0.15f), Teal400)
-                val seatsLeft = ride.max_passengers - (ride.approved_count ?: 0)
-                MiniTag("$seatsLeft seat${if (seatsLeft != 1) "s" else ""}", Surface3, TextSecond)
-                ride.creator_nid_status?.let { nid ->
-                    if (nid == "verified") MiniTag("✓ NID", GreenBright.copy(0.15f), GreenBright)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${ride.pickup_address.take(22)}…",
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = White
+                )
+                Text(
+                    "→ ${ride.destination_address.take(22)}…",
+                    fontSize = 12.sp, color = TextSecond,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MiniTag(ride.vehicle_type, Teal400.copy(0.15f), Teal400)
+                    val seatsLeft = ride.max_passengers - (ride.approved_count ?: 0)
+                    MiniTag("$seatsLeft seat${if (seatsLeft != 1) "s" else ""}", Surface3, TextSecond)
+                    ride.creator_nid_status?.let { nid ->
+                        if (nid == "verified") MiniTag("✓ NID", GreenBright.copy(0.15f), GreenBright)
+                    }
                 }
             }
-        }
 
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                "৳${ride.fare_per_person ?: ride.estimated_fare}",
-                fontSize = 18.sp, fontWeight = FontWeight.Black, color = Gold
-            )
-            Text("/person", fontSize = 10.sp, color = TextMuted)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                ride.scheduled_at.take(10),
-                fontSize = 10.sp, color = TextSecond
-            )
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "৳${ride.fare_per_person ?: ride.estimated_fare}",
+                    fontSize = 20.sp, fontWeight = FontWeight.Black, color = Gold
+                )
+                Text("/person", fontSize = 11.sp, color = TextMuted)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    ride.scheduled_at.take(10),
+                    fontSize = 11.sp, color = TextSecond
+                )
+            }
         }
     }
 }
+
 
 @Composable
 private fun MiniTag(text: String, bg: Color, fg: Color) {
@@ -313,6 +366,8 @@ private fun MiniTag(text: String, bg: Color, fg: Color) {
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
     }
 }
+
+
 
 private fun vehicleEmoji(type: String) = when (type) {
     "CNG"       -> "🛺"
