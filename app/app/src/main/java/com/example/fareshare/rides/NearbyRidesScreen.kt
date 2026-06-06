@@ -118,7 +118,11 @@ fun NearbyRidesScreen(
     )
 
     Box(Modifier.fillMaxSize()) {
+<<<<<<< HEAD
         // ── Full-screen dark map
+=======
+        // ── Full-screen dark map 
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraState,
@@ -211,11 +215,17 @@ private fun BoxScope.BottomSheet(
             .align(Alignment.BottomCenter)
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Surface1)
+<<<<<<< HEAD
             .height(sheetHeight)
+=======
+            .heightIn(min = 120.dp, max = 450.dp)
+            .animateContentSize()
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
     ) {
         // ── Drag handle — tap to toggle ─────────────────────
         Box(
             Modifier
+<<<<<<< HEAD
                 .fillMaxWidth()
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
@@ -238,6 +248,14 @@ private fun BoxScope.BottomSheet(
                     .background(Surface3)
             )
         }
+=======
+                .padding(top = 12.dp)
+                .size(width = 48.dp, height = 5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Surface3)
+                .align(Alignment.CenterHorizontally)
+        )
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
 
         Row(
             Modifier
@@ -321,6 +339,7 @@ fun PremiumRideCard(ride: RideResponse, onClick: () -> Unit) {
             Spacer(Modifier.width(16.dp))
 
             Column(Modifier.weight(1f)) {
+<<<<<<< HEAD
                 Text(
                     "${ride.pickup_address.take(22)}…",
                     fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = White
@@ -338,9 +357,28 @@ fun PremiumRideCard(ride: RideResponse, onClick: () -> Unit) {
                     ride.creator_nid_status?.let { nid ->
                         if (nid == "verified") MiniTag("✓ NID", GreenBright.copy(0.15f), GreenBright)
                     }
+=======
+            Text(
+                "${ride.pickup_address.take(22)}…",
+                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = White
+            )
+            Text(
+                "→ ${ride.destination_address.take(22)}…",
+                fontSize = 12.sp, color = TextSecond,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniTag(ride.vehicle_type, Teal400.copy(0.15f), Teal400)
+                val seatsLeft = ride.max_passengers - (ride.approved_count ?: 0)
+                MiniTag("$seatsLeft seat${if (seatsLeft != 1) "s" else ""}", Surface3, TextSecond)
+                ride.creator_nid_status?.let { nid ->
+                    if (nid == "verified") MiniTag("✓ NID", GreenBright.copy(0.15f), GreenBright)
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
                 }
             }
 
+<<<<<<< HEAD
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
@@ -354,9 +392,25 @@ fun PremiumRideCard(ride: RideResponse, onClick: () -> Unit) {
                     fontSize = 11.sp, color = TextSecond
                 )
             }
+=======
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                "৳${ride.fare_per_person ?: ride.estimated_fare}",
+                fontSize = 20.sp, fontWeight = FontWeight.Black, color = Gold
+            )
+            Text("/person", fontSize = 11.sp, color = TextMuted)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                ride.scheduled_at.take(10),
+                fontSize = 11.sp, color = TextSecond
+            )
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
         }
     }
 }
+}
+
 
 
 @Composable
@@ -376,4 +430,11 @@ private fun vehicleEmoji(type: String) = when (type) {
     "Rickshaw"  -> "🚲"
     "EasyBike"  -> "⚡"
     else        -> "🚗"
+<<<<<<< HEAD
 }
+=======
+}
+
+
+
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199

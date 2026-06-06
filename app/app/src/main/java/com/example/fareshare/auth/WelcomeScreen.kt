@@ -51,8 +51,12 @@ fun WelcomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+<<<<<<< HEAD
                 .navigationBarsPadding() // ✅ FIX: handle bottom safe area
                 .padding(horizontal = 32.dp, vertical = 32.dp),
+=======
+                .padding(start = 32.dp, end = 32.dp, bottom = 80.dp),
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
@@ -81,6 +85,7 @@ fun WelcomeScreen(
                 Spacer(modifier = Modifier.height(40.dp))
             }
 
+<<<<<<< HEAD
             // Button section (safe + visible)
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -105,6 +110,25 @@ fun WelcomeScreen(
                 }
 
                 Spacer(modifier = Modifier.height(8.dp)) // ✅ small spacing for safety
+=======
+            // Get Started button
+            Button(
+                onClick = { onGetStarted() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(30.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White
+                )
+            ) {
+
+                Text(
+                    text = "Get Started",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.Black
+                )
+>>>>>>> 9e6da0b09b8257203940984973d5d49ab8f69199
             }
         }
     }

@@ -190,7 +190,7 @@ exports.getRideById = async (rideId) => {
 exports.updateRide = async (creatorId, rideId, data) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
     if (ride.rows[0].status !== "OPEN") throw httpErr("Can only edit an OPEN ride", 400);
 
     const { scheduled_at, max_passengers, gender_preference, community_only, notes, estimated_fare } = data;
@@ -216,7 +216,7 @@ exports.updateRide = async (creatorId, rideId, data) => {
 exports.cancelRide = async (creatorId, rideId) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
     if (["LOCKED", "COMPLETED", "CANCELLED"].includes(ride.rows[0].status))
         throw httpErr(`Cannot cancel a ${ride.rows[0].status} ride`, 400);
 
@@ -240,7 +240,7 @@ exports.cancelRide = async (creatorId, rideId) => {
 exports.deleteRide = async (creatorId, rideId) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
     if (ride.rows[0].status !== "OPEN") throw httpErr("Ride must be OPEN to delete", 400);
 
     const result = await pool.query(
@@ -255,7 +255,7 @@ exports.deleteRide = async (creatorId, rideId) => {
 exports.lockRide = async (creatorId, rideId) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
     if (ride.rows[0].status !== "OPEN") throw httpErr("Ride must be OPEN to lock", 400);
 
     const approved = await pool.query(
@@ -283,7 +283,7 @@ exports.lockRide = async (creatorId, rideId) => {
 exports.completeRide = async (creatorId, rideId) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
     if (ride.rows[0].status !== "LOCKED") throw httpErr("Ride must be LOCKED to complete", 400);
 
     const result = await pool.query(
@@ -302,7 +302,7 @@ exports.joinRide = async (userId, rideId, body) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
     if (ride.rows[0].status !== "OPEN") throw httpErr("Ride is not open for joining", 400);
-    if (ride.rows[0].creator_id === userId) throw httpErr("You cannot join your own ride", 400);
+    if (String(ride.rows[0].creator_id).toLowerCase() === String(userId).toLowerCase()) throw httpErr("You cannot join your own ride", 400);
 
     const approvedCount = await pool.query(
         `SELECT COUNT(*) FROM ride_passengers WHERE ride_id = $1 AND status = 'approved'`,
@@ -313,7 +313,9 @@ exports.joinRide = async (userId, rideId, body) => {
 
     if (ride.rows[0].gender_preference !== "any") {
         const user = await pool.query(`SELECT gender FROM users WHERE id = $1`, [userId]);
-        if (user.rows[0]?.gender !== ride.rows[0].gender_preference)
+        const userGender = user.rows[0]?.gender;
+        // Only block if the user has explicitly set a gender AND it doesn't match
+        if (userGender && userGender !== ride.rows[0].gender_preference)
             throw httpErr(`This ride is ${ride.rows[0].gender_preference}-only`, 403);
     }
 
@@ -322,7 +324,7 @@ exports.joinRide = async (userId, rideId, body) => {
             pool.query(`SELECT community_tag FROM users WHERE id = $1`, [ride.rows[0].creator_id]),
             pool.query(`SELECT community_tag FROM users WHERE id = $1`, [userId])
         ]);
-        if (!creator.rows[0]?.community_tag || creator.rows[0].community_tag !== joiner.rows[0]?.community_tag)
+        if (!creator.rows[0]?.community_tag || !joiner.rows[0]?.community_tag || creator.rows[0].community_tag.toLowerCase() !== joiner.rows[0].community_tag.toLowerCase())
             throw httpErr("This ride is restricted to the creator's community", 403);
     }
 
@@ -381,7 +383,7 @@ exports.leaveRide = async (userId, rideId) => {
 exports.getJoinRequests = async (creatorId, rideId) => {
     const ride = await pool.query(`SELECT creator_id FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
 
     const result = await pool.query(
         `SELECT rp.id, rp.status, rp.pickup_lat, rp.pickup_lng, rp.requested_at,
@@ -401,7 +403,7 @@ exports.getJoinRequests = async (creatorId, rideId) => {
 exports.approveJoinRequest = async (creatorId, rideId, reqId) => {
     const ride = await pool.query(`SELECT * FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
     if (ride.rows[0].status !== "OPEN") throw httpErr("Ride is no longer open", 400);
 
     const approvedCount = await pool.query(
@@ -429,7 +431,7 @@ exports.approveJoinRequest = async (creatorId, rideId, reqId) => {
 exports.rejectJoinRequest = async (creatorId, rideId, reqId) => {
     const ride = await pool.query(`SELECT creator_id FROM rides WHERE id = $1`, [rideId]);
     if (!ride.rows[0]) throw httpErr("Ride not found", 404);
-    if (ride.rows[0].creator_id !== creatorId) throw httpErr("Not your ride", 403);
+    if (String(ride.rows[0].creator_id).toLowerCase() !== String(creatorId).toLowerCase()) throw httpErr("Not your ride", 403);
 
     const result = await pool.query(
         `UPDATE ride_passengers
